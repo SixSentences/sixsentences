@@ -1,10 +1,10 @@
 """Frozen voice pricing, observed automatic analysis and retry-safe settlement."""
 
 from datetime import UTC, datetime, timedelta
-from importlib import import_module
 from types import SimpleNamespace
 
 import pytest
+from api_seams import api_attr, patch_api
 from sqlalchemy import select
 
 from sixsentences_server.config import Settings
@@ -25,8 +25,6 @@ from sixsentences_server.core.entitlements import (
     release_stale_ai_actions,
 )
 from sixsentences_server.llm.base import LLMUsage
-
-api_app = import_module("sixsentences_server.api.app")
 
 
 def _analysis_action(
@@ -87,7 +85,7 @@ def _analysis_action(
             )
         )
         scope = (org.id, interview.id, action.action_id)
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: SimpleNamespace())
+    patch_api(monkeypatch, "_build_pool", lambda _settings: SimpleNamespace())
     return scope
 
 
@@ -164,9 +162,9 @@ def test_pool_setup_failure_releases_hold_and_preserves_already_recorded_spend(
     def unavailable(*_args, **_kwargs):
         raise RuntimeError("synthetic pool setup failure")
 
-    monkeypatch.setattr(api_app, "_build_scoped_pool", unavailable)
-    api_app._execute_interview_analysis(interview_id, "auto", action_id)
-    api_app._execute_interview_analysis(interview_id, "auto", action_id)
+    patch_api(monkeypatch, "_build_scoped_pool", unavailable)
+    api_attr("_execute_interview_analysis")(interview_id, "auto", action_id)
+    api_attr("_execute_interview_analysis")(interview_id, "auto", action_id)
     with db_session() as session:
         action = session.scalar(select(CapacityReservationRow))
         assert action.status == "failed" and action.remaining_credits == 0
@@ -183,8 +181,8 @@ def test_unrelated_prepaid_analysis_is_not_repriced(
         pool.on_usage(_usage(0.0002389828))
         return {"summary": "Synthetic result", "quotes_verified": 0, "quotes_total": 0}
 
-    monkeypatch.setattr(api_app, "run_interview_analysis", analyze)
-    api_app._execute_interview_analysis(interview_id, "auto", action_id)
+    patch_api(monkeypatch, "run_interview_analysis", analyze)
+    api_attr("_execute_interview_analysis")(interview_id, "auto", action_id)
     with db_session() as session:
         assert list(session.scalars(select(CreditEventRow.credits))) == [46]
         assert "voice_analysis_pricing" not in session.get(InterviewRow, interview_id).config

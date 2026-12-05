@@ -5,6 +5,7 @@ import os
 from multiprocessing.connection import Connection
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import BackgroundTasks
 from sqlalchemy import select
 
@@ -139,7 +140,6 @@ def test_resume_clear_and_job_roll_back_together(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del settings
-    import sixsentences_server.api.app as app_module
     from sixsentences_server.jobs import enqueue_job
 
     monkeypatch.setenv("SIX_JOBS_BACKEND", "database")
@@ -151,7 +151,7 @@ def test_resume_clear_and_job_roll_back_together(
         marker = control.clear(run_id, org_id=org_id, session=session)
         enqueue_job(
             BackgroundTasks(),
-            app_module._resume_paused,
+            api_attr("_resume_paused"),
             run_id,
             control_request_id=marker,
             session=session,
@@ -167,7 +167,6 @@ def test_superseded_resume_cannot_consume_a_new_pause(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del settings
-    import sixsentences_server.api.app as app_module
 
     run_id, org_id, _ = _seed_run()
     with db_session() as session:
@@ -180,8 +179,8 @@ def test_superseded_resume_cannot_consume_a_new_pause(
     def forbidden_execute(*args: object, **kwargs: object) -> None:
         pytest.fail("a stale queued resume restarted a later pause")
 
-    monkeypatch.setattr(app_module, "execute_run", forbidden_execute)
-    app_module._resume_paused(run_id, control_request_id=marker)
+    patch_api(monkeypatch, "execute_run", forbidden_execute)
+    api_attr("_resume_paused")(run_id, control_request_id=marker)
     assert control.poll(run_id, org_id=org_id) == control.PAUSE
     with db_session() as session:
         run = session.get(Run, run_id)

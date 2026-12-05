@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import hashlib
-import importlib
 import json
 import threading
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from test_repository_graphics_api import _database_app, _make_ready, _register, _request
 
 from sixsentences_server.agent.ledger import agent_turn_action_id
-from sixsentences_server.api.app import _privacy_export_tables
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
 from sixsentences_server.config import Settings
 from sixsentences_server.core.db import (
     AgentEventRow,
@@ -92,8 +92,7 @@ def test_delete_purges_every_private_preview_turn_and_event(
     analysis_id, spec = _ready_analysis(owner, "prose-delete-analysis")
     node_ids = [str(node["id"]) for node in spec["nodes"]]
     pool = ApiSelectionPool({"selected_node_ids": node_ids, "selected_edge_ids": []})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
     response = owner.post(
         f"/repository-analyses/{analysis_id}/manuscript/preview",
         json=_preview_body("preview-delete-001", kind="caption"),
@@ -141,8 +140,7 @@ def test_proposal_is_caption_safe_idempotent_and_manual_apply_only(
                 )
         row.diagram_spec = diagram
         row.evidence = evidence
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
     compile_ok = {"value": False}
     compiled_sources: list[str] = []
 
@@ -154,7 +152,7 @@ def test_proposal_is_caption_safe_idempotent_and_manual_apply_only(
             log_tail="repository proposal compile checked",
         )
 
-    monkeypatch.setattr(api_module, "compile_document", compile_stub)
+    patch_api(monkeypatch, "compile_document", compile_stub)
     preview_response = owner.post(
         f"/repository-analyses/{analysis_id}/manuscript/preview",
         json=_preview_body("proposal-preview-001"),
@@ -261,7 +259,7 @@ def test_proposal_is_caption_safe_idempotent_and_manual_apply_only(
     caption_pool = ApiSelectionPool(
         {"selected_node_ids": node_ids[: min(6, len(node_ids))], "selected_edge_ids": []}
     )
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: caption_pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: caption_pool)
     caption_response = owner.post(
         f"/repository-analyses/{analysis_id}/manuscript/preview",
         json=_preview_body("caption-preview-001", kind="caption"),
@@ -369,10 +367,9 @@ def test_private_proposal_and_apply_keep_shared_writer_provenance_generic(
     node_ids = [str(node["id"]) for node in spec["nodes"]]
     edge_ids = [str(edge["id"]) for edge in spec["edges"]]
     pool = OpaqueApiSelectionPool()
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
-    monkeypatch.setattr(
-        api_module,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
+    patch_api(
+        monkeypatch,
         "compile_document",
         lambda *_args, **_kwargs: SimpleNamespace(ok=True, errors=[], log_tail="passed"),
     )
@@ -524,8 +521,7 @@ def test_proposal_compile_does_not_lock_writer_and_discards_stale_snapshot(
     node_ids = [str(node["id"]) for node in spec["nodes"]]
     edge_ids = [str(edge["id"]) for edge in spec["edges"]]
     pool = ApiSelectionPool({"selected_node_ids": node_ids, "selected_edge_ids": edge_ids[:3]})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
     compile_started = threading.Event()
     release_compile = threading.Event()
 
@@ -534,7 +530,7 @@ def test_proposal_compile_does_not_lock_writer_and_discards_stale_snapshot(
         assert release_compile.wait(timeout=5)
         return SimpleNamespace(ok=True, errors=[], log_tail="passed")
 
-    monkeypatch.setattr(api_module, "compile_document", blocked_compile)
+    patch_api(monkeypatch, "compile_document", blocked_compile)
     preview_response = owner.post(
         f"/repository-analyses/{analysis_id}/manuscript/preview",
         json=_preview_body("proposal-race-preview"),
@@ -631,8 +627,7 @@ def test_preview_cancel_after_billable_response_keeps_isolated_usage(
             )
 
     pool = BillablePool({"selected_node_ids": node_ids, "selected_edge_ids": edge_ids[:3]})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
     outcome: dict[str, object] = {}
 
     def generate() -> None:
@@ -678,10 +673,9 @@ def test_manual_apply_rejects_changed_non_main_compile_inputs(
     node_ids = [str(node["id"]) for node in spec["nodes"]]
     edge_ids = [str(edge["id"]) for edge in spec["edges"]]
     pool = ApiSelectionPool({"selected_node_ids": node_ids, "selected_edge_ids": edge_ids[:3]})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
-    monkeypatch.setattr(
-        api_module,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
+    patch_api(
+        monkeypatch,
         "compile_document",
         lambda *_args, **_kwargs: SimpleNamespace(ok=True, errors=[], log_tail="passed"),
     )
@@ -802,8 +796,7 @@ def test_member_erasure_fences_active_preview_without_resurrection(
             return SimpleNamespace(text=json.dumps(self.selection))
 
     pool = BlockingPool({"selected_node_ids": node_ids, "selected_edge_ids": edge_ids[:3]})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
     outcome: dict[str, object] = {}
 
     def generate() -> None:

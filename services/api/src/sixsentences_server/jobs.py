@@ -51,27 +51,27 @@ from sixsentences_server.core.security_logging import install_sensitive_log_filt
 from sixsentences_server.core.state import is_terminal, mark_failed
 
 _LOG = logging.getLogger(__name__)
-_TASK_MODULE = "sixsentences_server.api.app"
-_ALLOWED_TASKS = frozenset(
-    {
-        "_acquire_documents",
-        "_execute",
-        "_execute_ask",
-        "_execute_document_translation",
-        "_execute_extraction",
-        "_execute_figure",
-        "_execute_interview",
-        "_execute_interview_analysis",
-        "_execute_live_companion_ask",
-        "_execute_project_brainstorm_synthesis",
-        "_execute_repository_analysis",
-        "_execute_paper_enrichment",
-        "_execute_writer_compile",
-        "_notify_voice_session",
-        "_resume",
-        "_resume_paused",
-    }
-)
+# Each background task lives with the service that owns its tables. Queued rows
+# store only the task name, so a task can move without migrating the queue.
+_TASK_MODULES: dict[str, str] = {
+    "_acquire_documents": "sixsentences_server.api.library.jobs",
+    "_execute": "sixsentences_server.api.review.jobs",
+    "_execute_ask": "sixsentences_server.api.assistant.jobs",
+    "_execute_document_translation": "sixsentences_server.api.library.jobs",
+    "_execute_extraction": "sixsentences_server.api.review.jobs",
+    "_execute_figure": "sixsentences_server.api.datahub.jobs",
+    "_execute_interview": "sixsentences_server.api.studies.jobs",
+    "_execute_interview_analysis": "sixsentences_server.api.studies.jobs",
+    "_execute_live_companion_ask": "sixsentences_server.api.studies.jobs",
+    "_execute_paper_enrichment": "sixsentences_server.api.library.jobs",
+    "_execute_project_brainstorm_synthesis": "sixsentences_server.api.studies.jobs",
+    "_execute_repository_analysis": "sixsentences_server.api.datahub.jobs",
+    "_execute_writer_compile": "sixsentences_server.api.writing.jobs",
+    "_notify_voice_session": "sixsentences_server.api.studies.jobs",
+    "_resume": "sixsentences_server.api.review.jobs",
+    "_resume_paused": "sixsentences_server.api.review.jobs",
+}
+_ALLOWED_TASKS = frozenset(_TASK_MODULES)
 _CHAT_TASKS = frozenset(
     {
         "_execute_ask",
@@ -196,7 +196,7 @@ def task_lane(task_name: str) -> str:
 
 def _task_name(task: Callable[..., Any]) -> str:
     name = task.__name__
-    if task.__module__ != _TASK_MODULE or name not in _ALLOWED_TASKS:
+    if name not in _ALLOWED_TASKS or task.__module__ != _TASK_MODULES[name]:
         raise JobConfigurationError(f"background task {task.__module__}:{name} is not registered")
     return name
 
@@ -576,7 +576,7 @@ def _terminalize_repository_analysis(analysis_id: int, *, now: datetime) -> None
 def _resolve_task(name: str) -> Callable[..., Any]:
     if name not in _ALLOWED_TASKS:
         raise JobConfigurationError(f"background task {name!r} is not registered")
-    module = importlib.import_module(_TASK_MODULE)
+    module = importlib.import_module(_TASK_MODULES[name])
     task = getattr(module, name, None)
     if not callable(task):
         raise JobConfigurationError(f"background task {name!r} is unavailable")

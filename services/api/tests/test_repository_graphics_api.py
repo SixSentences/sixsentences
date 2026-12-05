@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -8,13 +7,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
 from test_repository_graphics import _archive
 
 from sixsentences_server import jobs
-from sixsentences_server.api.app import _execute_figure, _execute_repository_analysis, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.datahub.jobs import _execute_figure, _execute_repository_analysis
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.db import (
     BackgroundJobRow,
@@ -221,8 +222,7 @@ def test_repository_analysis_api_is_private_idempotent_and_bounded(
         )
         assert row is not None and row.project_id is None
     disabled_settings = get_settings().model_copy(update={"repository_analysis_enabled": False})
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "get_settings", lambda: disabled_settings)
+    patch_api(monkeypatch, "get_settings", lambda: disabled_settings)
     disabled = owner.post("/repository-analyses", json=_request("disabled-request"))
     assert disabled.status_code == 409
     assert disabled.json()["detail"]["code"] == "repository_analysis_disabled"
@@ -422,12 +422,11 @@ def test_repository_worker_kill_switch_stops_before_egress(
 
         return call
 
-    api_module = importlib.import_module("sixsentences_server.api.app")
     disabled_settings = get_settings().model_copy(update={"repository_analysis_enabled": False})
-    monkeypatch.setattr(api_module, "get_settings", lambda: disabled_settings)
-    monkeypatch.setattr(api_module, "resolve_github_ref", forbidden("resolve"))
-    monkeypatch.setattr(api_module, "download_github_archive", forbidden("download"))
-    monkeypatch.setattr(api_module, "analyze_repository_archive", forbidden("analyze"))
+    patch_api(monkeypatch, "get_settings", lambda: disabled_settings)
+    patch_api(monkeypatch, "resolve_github_ref", forbidden("resolve"))
+    patch_api(monkeypatch, "download_github_archive", forbidden("download"))
+    patch_api(monkeypatch, "analyze_repository_archive", forbidden("analyze"))
     _execute_repository_analysis(analysis_id)
     assert calls == {"resolve": 0, "download": 0, "analyze": 0}
     with db_session() as session:
@@ -542,13 +541,10 @@ def test_repository_cancel_keeps_completed_call_usage_durable_on_sqlite(
             raise LLMCancelledError("cancel before reducer completion")
 
     pool = CancelAfterOnePool()
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
-    monkeypatch.setattr(
-        api_module, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40)
-    )
-    monkeypatch.setattr(
-        api_module,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40))
+    patch_api(
+        monkeypatch,
         "download_github_archive",
         lambda _repository, _sha: _archive([("repo/main.py", "def main():\n    return 1")]),
     )
@@ -608,13 +604,10 @@ def test_repository_isolated_usage_allows_atomic_ready_finalization_on_sqlite(
             return SimpleNamespace(text="{}")
 
     pool = AccountingFallbackPool()
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: pool)
-    monkeypatch.setattr(
-        api_module, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40)
-    )
-    monkeypatch.setattr(
-        api_module,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: pool)
+    patch_api(monkeypatch, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40))
+    patch_api(
+        monkeypatch,
         "download_github_archive",
         lambda _repository, _sha: _archive([("repo/main.py", "def main():\n    return 1")]),
     )
@@ -680,15 +673,10 @@ def test_repository_finalization_cannot_resurrect_cancelled_or_deleted_receipt(
         assert release_provider.wait(timeout=5)
         return completed_result
 
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: SilentPool())
-    monkeypatch.setattr(
-        api_module, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40)
-    )
-    monkeypatch.setattr(
-        api_module, "download_github_archive", lambda _repository, _sha: archive_blob
-    )
-    monkeypatch.setattr(api_module, "analyze_repository_archive", block_before_finalization)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: SilentPool())
+    patch_api(monkeypatch, "resolve_github_ref", lambda _repository, _ref: ("main", "a" * 40))
+    patch_api(monkeypatch, "download_github_archive", lambda _repository, _sha: archive_blob)
+    patch_api(monkeypatch, "analyze_repository_archive", block_before_finalization)
 
     def run_worker() -> None:
         try:
@@ -731,11 +719,10 @@ def test_repository_figure_create_linearizes_before_analysis_delete(
     assert created.status_code == 202, created.text
     analysis_public_id = created.json()["public_id"]
     _make_ready(analysis_public_id)
-    api_module = importlib.import_module("sixsentences_server.api.app")
     figure_settings = get_settings().model_copy(
         update={"gemini_api_key": "test-google-key", "gemini_data_processing_confirmed": True}
     )
-    monkeypatch.setattr(api_module, "get_settings", lambda: figure_settings)
+    patch_api(monkeypatch, "get_settings", lambda: figure_settings)
     analysis_selected = threading.Event()
     release_create = threading.Event()
     delete_started = threading.Event()
@@ -830,11 +817,10 @@ def test_repository_figure_keeps_bounded_provenance_after_analysis_delete(
     )
     assert created.status_code == 202, created.text
     analysis_public_id = created.json()["public_id"]
-    api_module = importlib.import_module("sixsentences_server.api.app")
     figure_settings = get_settings().model_copy(
         update={"gemini_api_key": "test-google-key", "gemini_data_processing_confirmed": True}
     )
-    monkeypatch.setattr(api_module, "get_settings", lambda: figure_settings)
+    patch_api(monkeypatch, "get_settings", lambda: figure_settings)
     not_ready = owner.post(
         "/figures",
         json={
@@ -962,7 +948,7 @@ def test_repository_figure_keeps_bounded_provenance_after_analysis_delete(
         rendered_contexts.append(str(kwargs.get("context") or ""))
         return b"bounded-repository-figure"
 
-    monkeypatch.setattr(api_module, "render_figure", render_repository_figure)
+    patch_api(monkeypatch, "render_figure", render_repository_figure)
     _execute_figure(figure_id)
     assert len(rendered_contexts) == 1
     assert malicious_figure_prompt not in rendered_prompts[0]
@@ -1021,8 +1007,8 @@ def test_repository_figure_keeps_bounded_provenance_after_analysis_delete(
         row.config = original_config
     assert owner.get(f"/figures/{figure['public_id']}/source").status_code == 200
     before = detached.json()
-    monkeypatch.setattr(
-        api_module,
+    patch_api(
+        monkeypatch,
         "render_figure",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("terminal figure retry must not call the provider")

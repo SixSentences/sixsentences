@@ -4,10 +4,12 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from sixsentences_server.api.app import _cleanup_expired_unverified_accounts, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.platform.privacy import _cleanup_expired_unverified_accounts
 from sixsentences_server.config import Settings
 from sixsentences_server.core.auth import provision_owner
 from sixsentences_server.core.db import User, db_session
@@ -30,8 +32,9 @@ def test_signup_email_resend_and_confirmation(
     settings.require_email_verification = True
     settings.smtp_host = "mail"
     sent: list[tuple[str, RenderedEmail]] = []
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.send_email",
+    patch_api(
+        monkeypatch,
+        "send_email",
         lambda recipient, rendered, settings: sent.append((recipient, rendered)),
     )
     client = TestClient(create_app())
@@ -99,8 +102,9 @@ def test_signup_does_not_disclose_an_existing_email(
     del corpus
     settings.require_email_verification = True
     sent: list[str] = []
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.send_email",
+    patch_api(
+        monkeypatch,
+        "send_email",
         lambda recipient, rendered, settings: sent.append(recipient),
     )
     client = TestClient(create_app())
@@ -150,6 +154,7 @@ def test_abandoned_unverified_signup_is_removed_after_seven_days(
     with db_session() as session:
         assert session.scalar(select(User).where(User.email == "abandoned@example.org")) is None
 
+
 def test_public_registration_is_rate_limited(
     corpus: object,
     settings: Settings,
@@ -159,8 +164,9 @@ def test_public_registration_is_rate_limited(
 
     del corpus
     settings.require_email_verification = False
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.send_email",
+    patch_api(
+        monkeypatch,
+        "send_email",
         lambda recipient, rendered, settings: None,
     )
     client = TestClient(create_app())
@@ -197,8 +203,9 @@ def test_recorded_acceptance_keeps_the_versions_the_account_agreed_to(
     del corpus
     settings.require_email_verification = False
     settings.enforce_legal_acceptance = True
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.send_email",
+    patch_api(
+        monkeypatch,
+        "send_email",
         lambda recipient, rendered, settings: None,
     )
     client = TestClient(create_app())

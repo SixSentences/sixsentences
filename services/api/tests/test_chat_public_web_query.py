@@ -6,18 +6,19 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from test_agent_tools import _authed
 
-from sixsentences_server.api.app import (
-    ChatRequest,
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.assistant.chat import (
     _chat_turn_request_hash,
     _require_public_chat_web_search_scope,
-    create_app,
 )
+from sixsentences_server.api.assistant.helpers import ChatRequest
 from sixsentences_server.chat.service import (
     PUBLIC_WEB_QUERY_NOTICE_VERSION,
     ChatError,
@@ -157,9 +158,7 @@ def test_direct_service_rejects_invalid_notice_before_work(version: Any) -> None
 def test_query_or_notice_cannot_grant_itself_web_intent_or_confirmation(
     monkeypatch: pytest.MonkeyPatch, question: str, confirmed: bool
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.get_settings", lambda: SimpleNamespace(websearch_enabled=True)
-    )
+    patch_api(monkeypatch, "get_settings", lambda: SimpleNamespace(websearch_enabled=True))
     body = ChatRequest(
         question=question,
         web_search_public_data_confirmed=confirmed,

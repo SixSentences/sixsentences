@@ -6,10 +6,10 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import sixsentences_server.api.app as api_app
 from sixsentences_server.acquisition.models import FetchedBlob
 from sixsentences_server.api.app import create_app
 from sixsentences_server.core.db import Org, db_session
@@ -209,7 +209,7 @@ def test_linked_template_api_preserves_provenance_and_full_project(
         assets=(("figs/diagram.png", b"PNG"),),
         warnings=("Review venue instructions.",),
     )
-    monkeypatch.setattr(api_app, "inspect_remote_template", lambda _url: package)
+    patch_api(monkeypatch, "inspect_remote_template", lambda _url: package)
     client = _authed(create_app())
     preview = client.post("/writer/templates/link/preview", json={"url": package.source_url})
     assert preview.status_code == 200
@@ -239,7 +239,7 @@ def test_linked_template_api_preserves_provenance_and_full_project(
     }
     assets = client.get(f"/writer/{doc['public_id']}/assets").json()
     assert [asset["filename"] for asset in assets] == ["figs/diagram.png"]
-    monkeypatch.setattr(api_app, "enqueue_job", lambda *args, **kwargs: None)
+    patch_api(monkeypatch, "enqueue_job", lambda *args, **kwargs: None)
     preview_retarget = client.post(
         f"/writer/{doc['public_id']}/retarget/preview",
         json={"template_id": template["id"], "expected_revision": doc["revision"]},
@@ -292,7 +292,7 @@ def test_unknown_license_api_requires_explicit_rights(
         assets=(),
         warnings=(),
     )
-    monkeypatch.setattr(api_app, "inspect_remote_template", lambda _url: package)
+    patch_api(monkeypatch, "inspect_remote_template", lambda _url: package)
     client = _authed(create_app())
     _grant_scout(client)
     refused = client.post(

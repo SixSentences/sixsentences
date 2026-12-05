@@ -4,6 +4,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -302,7 +303,7 @@ def test_zotero_canaries_resolve_against_corpus(
                 {"title": "Something nobody indexed", "doi": ""},
             ]
 
-    monkeypatch.setattr("sixsentences_server.api.app.ZoteroClient", FakeZotero)
+    patch_api(monkeypatch, "ZoteroClient", FakeZotero)
     client = _authed(create_app())
     resp = client.post(
         "/zotero/canaries",
@@ -346,8 +347,8 @@ def test_evidence_extraction_flow(corpus: DuckDBCorpus, monkeypatch: pytest.Monk
                 text=jsonlib.dumps({"fields": payload}), provider="fake", model="f1"
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app.available_specs", lambda: ["fake"])
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "available_specs", lambda: ["fake"])
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     decided = client.post(
         f"/runs/{run_id}/decisions",
         json=[{"work_id": "W1", "verdict": "include", "reason": "seed include"}],
@@ -381,7 +382,6 @@ def test_evidence_extraction_flow(corpus: DuckDBCorpus, monkeypatch: pytest.Monk
 def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from importlib import import_module
     from types import SimpleNamespace
 
     from sixsentences_server.config import get_settings
@@ -394,7 +394,6 @@ def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
     )
     from sixsentences_server.jobs import JobConfigurationError
 
-    api_app = import_module("sixsentences_server.api.app")
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "Synthetic extraction reservation"}).json()
     created_run = client.post(
@@ -410,11 +409,11 @@ def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
     assert decided.status_code in (200, 201), decided.text
     monkeypatch.setenv("SIX_JOBS_BACKEND", "database")
     get_settings.cache_clear()
-    monkeypatch.setattr(api_app, "available_specs", lambda: ["synthetic"])
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: SimpleNamespace())
-    monkeypatch.setattr(api_app, "extraction_cost", lambda count, _plan: count * 37)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "available_specs", lambda: ["synthetic"])
+    patch_api(monkeypatch, "_build_pool", lambda _settings: SimpleNamespace())
+    patch_api(monkeypatch, "extraction_cost", lambda count, _plan: count * 37)
+    patch_api(
+        monkeypatch,
         "extract_for_work",
         lambda *_args: ({"finding": {"value": "synthetic", "verified": True}}, "synthetic"),
     )
@@ -438,8 +437,8 @@ def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
         assert first_kwargs == {"work_ids": ["W1"], "capacity_costs": [0, 37]}
     duplicate = client.post(f"/runs/{public_id}/extraction", json={"force": True})
     assert duplicate.status_code == 409
-    monkeypatch.setattr(api_app, "extraction_cost", lambda count, _plan: count * 61)
-    api_app._execute_extraction(*first_args, **first_kwargs)
+    patch_api(monkeypatch, "extraction_cost", lambda count, _plan: count * 61)
+    api_attr("_execute_extraction")(*first_args, **first_kwargs)
     retry = client.post(f"/runs/{public_id}/extraction", json={})
     assert retry.status_code == 202 and retry.json()["scheduled"] == 0
 
@@ -447,7 +446,7 @@ def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
         raise JobConfigurationError("synthetic queue failure")
 
     with monkeypatch.context() as scoped:
-        scoped.setattr(api_app, "enqueue_job", queue_failure)
+        patch_api(scoped, "enqueue_job", queue_failure)
         with pytest.raises(JobConfigurationError):
             client.post(f"/runs/{public_id}/extraction", json={"force": True})
     with db_session() as session:
@@ -467,7 +466,7 @@ def test_extraction_scheduling_reserves_then_settles_and_force_is_explicit(
             .order_by(BackgroundJobRow.id)
         ).all()
         next_args, next_kwargs = (list(jobs[-1].args), dict(jobs[-1].kwargs))
-    api_app._execute_extraction(*next_args, **next_kwargs)
+    api_attr("_execute_extraction")(*next_args, **next_kwargs)
     with db_session() as session:
         charges = session.scalars(
             select(CreditEventRow.credits)
@@ -671,7 +670,7 @@ def test_figures_generation_and_writer_attach(
     monkeypatch.setenv("SIX_OPENROUTER_API_KEY", "test-or-key")
     monkeypatch.setenv("SIX_GEMINI_API_KEY", "test-google-key")
     monkeypatch.setenv("SIX_GEMINI_DATA_PROCESSING_CONFIRMED", "1")
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda _settings: None)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: None)
     get_settings.cache_clear()
     seen: dict[str, object] = {}
 
@@ -684,7 +683,7 @@ def test_figures_generation_and_writer_attach(
         seen["provider"] = provider
         return b"\x89PNG fake image bytes"
 
-    monkeypatch.setattr("sixsentences_server.api.app.render_figure", fake_render)
+    patch_api(monkeypatch, "render_figure", fake_render)
     bogus = client.post("/figures", json={"prompt": "A method pipeline", "model": "dall-e-1"})
     assert bogus.status_code == 422
     project = client.post("/projects", json={"name": "figs"}).json()
@@ -821,7 +820,7 @@ def test_visual_brief_accepts_15k_and_rejects_above_server_limit(
         provider_prompts.append(prompt)
         return b"\x89PNG long visual brief"
 
-    monkeypatch.setattr("sixsentences_server.api.app.render_figure", fake_render)
+    patch_api(monkeypatch, "render_figure", fake_render)
     long_brief = "A" * 14999 + "Z"
     created = client.post("/figures", json={"prompt": long_brief, "review_passes": 0})
     assert created.status_code == 202, created.text
@@ -858,7 +857,7 @@ def test_figure_worker_never_persists_provider_diagnostics(
             "OpenRouter API key rejected by provider endpoint request_id=secret"
         )
 
-    monkeypatch.setattr("sixsentences_server.api.app.render_figure", failing_render)
+    patch_api(monkeypatch, "render_figure", failing_render)
     response = client.post(
         "/figures", json={"prompt": "Draw a safe failure path", "review_passes": 0}
     )
@@ -1247,7 +1246,7 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
             }
             return SimpleNamespace(text=jsonlib.dumps(payload), provider="fake", model="f1")
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     png_buffer = BytesIO()
     Image.new("RGB", (2, 2), (34, 98, 76)).save(png_buffer, format="PNG")
     png = b64.b64encode(png_buffer.getvalue()).decode()
@@ -1295,7 +1294,7 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
         return CompileResult(ok=True, log_tail="candidate compiled")
 
     with monkeypatch.context() as candidate_patch:
-        candidate_patch.setattr("sixsentences_server.api.app.compile_document", compile_candidate)
+        patch_api(candidate_patch, "compile_document", compile_candidate)
         turn = client.post(
             f"/writer/{doc['id']}/chat", json={"message": "Add graphicx and embed figure.png"}
         ).json()
@@ -1335,7 +1334,7 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
                 model="f1",
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: VisualPool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: VisualPool())
     visual_turn = client.post(
         f"/writer/{doc['id']}/chat", json={"message": "Create a new scientific workflow figure."}
     ).json()
@@ -1349,7 +1348,6 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
     assert "do not turn metadata counts into outcome" in visual_turn["visual_request"]["prompt"]
     history = client.get(f"/writer/{doc['id']}/chat").json()
     assert history[-1]["payload"]["visual_request"]["kind"] == "flow"
-    import importlib
 
     from sixsentences_server.config import get_settings
 
@@ -1360,12 +1358,12 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
             "gemini_data_processing_confirmed": True,
         }
     )
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    original_get_settings = api_module.get_settings
-    original_enqueue_job = api_module.enqueue_job
-    monkeypatch.setattr("sixsentences_server.api.app.get_settings", lambda: figure_settings)
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.enqueue_job",
+    original_get_settings = api_attr("get_settings")
+    original_enqueue_job = api_attr("enqueue_job")
+    patch_api(monkeypatch, "get_settings", lambda: figure_settings)
+    patch_api(
+        monkeypatch,
+        "enqueue_job",
         lambda background, function, *args, **kwargs: None,
     )
     confirmed_body = {
@@ -1384,8 +1382,8 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
         "/figures", json={**confirmed_body, "prompt": "A different unconfirmed prompt."}
     )
     assert mismatched.status_code == 409
-    monkeypatch.setattr("sixsentences_server.api.app.get_settings", original_get_settings)
-    monkeypatch.setattr("sixsentences_server.api.app.enqueue_job", original_enqueue_job)
+    patch_api(monkeypatch, "get_settings", original_get_settings)
+    patch_api(monkeypatch, "enqueue_job", original_enqueue_job)
     import sys
 
     probe = f'''{sys.executable} -c "import pathlib,sys;assert pathlib.Path('figure.png').exists(), 'asset missing';pathlib.Path('main.pdf').write_bytes(b'%PDF-1.4 ok')"'''
@@ -1409,7 +1407,7 @@ def test_writer_assistant_and_assets(corpus: DuckDBCorpus, monkeypatch: pytest.M
             payload = {"reply": "The macro on line 3 does not exist.", "edits": []}
             return SimpleNamespace(text=jsonlib.dumps(payload), provider="fake", model="f1")
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: DebugPool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: DebugPool())
     debugged = client.post(
         f"/writer/{doc['id']}/chat", json={"message": "Fix the compile errors."}
     ).json()
@@ -1654,7 +1652,7 @@ def test_writer_compile_discards_output_after_source_revision_changes(
 ) -> None:
     from types import SimpleNamespace
 
-    from sixsentences_server.api.app import _execute_writer_compile
+    from sixsentences_server.api.writing.jobs import _execute_writer_compile
     from sixsentences_server.config import get_settings
 
     client = _authed(create_app())
@@ -1684,7 +1682,7 @@ def test_writer_compile_discards_output_after_source_revision_changes(
             log_tail="old source compiled",
         )
 
-    monkeypatch.setattr("sixsentences_server.api.app.compile_document", compile_old_revision)
+    patch_api(monkeypatch, "compile_document", compile_old_revision)
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(_execute_writer_compile, document_id)
         assert compile_started.wait(timeout=5)
@@ -2187,8 +2185,8 @@ def test_custom_extraction_schema_and_force_reextract(
                 text=jsonlib.dumps({"fields": payload}), provider="fake", model="f1"
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app.available_specs", lambda: ["fake"])
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "available_specs", lambda: ["fake"])
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     client.post(
         f"/runs/{run_id}/decisions",
         json=[{"work_id": "W1", "verdict": "include", "reason": "seed"}],
@@ -2230,7 +2228,7 @@ def test_writer_slides_drafted_from_manuscript(
             assert "0.91" in prompt, "the deck must see the manuscript"
             return SimpleNamespace(text=f"```latex\n{deck}\n```", provider="fake", model="f1")
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     created = client.post(f"/writer/{doc['public_id']}/slides")
     assert created.status_code == 201, created.text
     payload = created.json()
@@ -2334,7 +2332,7 @@ def test_figure_redraw_from_upload_and_existing_figure(
         Image.new("RGB", (200, 150), "white").save(out, format="PNG")
         return out.getvalue()
 
-    monkeypatch.setattr("sixsentences_server.api.app.render_figure", fake_render)
+    patch_api(monkeypatch, "render_figure", fake_render)
     sketch = io.BytesIO()
     Image.new("RGB", (400, 300), "white").save(sketch, format="JPEG")
     sketch_b64 = base64.b64encode(sketch.getvalue()).decode()

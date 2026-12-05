@@ -5,6 +5,7 @@ from importlib import import_module
 from types import SimpleNamespace
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -62,9 +63,9 @@ def _batch(
         if legacy:
             charge_credits(session, org, action="extraction", credits=24, run_id=run.id)
         scope = (org.id, run.id, action.action_id, work_ids, costs)
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: SimpleNamespace())
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: SimpleNamespace())
+    patch_api(
+        monkeypatch,
         "works_for_run",
         lambda *_args, **_kwargs: [SimpleNamespace(id=work_id) for work_id in work_ids],
     )
@@ -113,8 +114,8 @@ def test_extraction_partial_results_charge_cumulative_cost_only(
             raise RuntimeError("synthetic provider failure")
         return _result(pool, fields, work, pages)
 
-    monkeypatch.setattr(api_app, "extract_for_work", extract)
-    api_app._execute_extraction(
+    patch_api(monkeypatch, "extract_for_work", extract)
+    api_attr("_execute_extraction")(
         run_id, ["finding"], action_id, work_ids=work_ids, capacity_costs=costs
     )
     assert _ledger(run_id) == ([10] if failure == "budget" else [10, 7])
@@ -146,9 +147,9 @@ def test_hard_worker_retry_skips_durable_results_and_does_not_recharge(
             raise SubprocessExit()
         return _result(pool, fields, work, pages)
 
-    monkeypatch.setattr(api_app, "extract_for_work", interrupted)
+    patch_api(monkeypatch, "extract_for_work", interrupted)
     with pytest.raises(SubprocessExit):
-        api_app._execute_extraction(
+        api_attr("_execute_extraction")(
             run_id, ["finding"], action_id, work_ids=work_ids, capacity_costs=costs
         )
     assert _ledger(run_id) == [10]
@@ -158,11 +159,11 @@ def test_hard_worker_retry_skips_durable_results_and_does_not_recharge(
         called.append(work.id)
         return _result(pool, fields, work, pages)
 
-    monkeypatch.setattr(api_app, "extract_for_work", resumed)
-    api_app._execute_extraction(
+    patch_api(monkeypatch, "extract_for_work", resumed)
+    api_attr("_execute_extraction")(
         run_id, ["finding"], action_id, work_ids=work_ids, capacity_costs=costs
     )
-    api_app._execute_extraction(
+    api_attr("_execute_extraction")(
         run_id, ["finding"], action_id, work_ids=work_ids, capacity_costs=costs
     )
     assert called == work_ids[1:]
@@ -182,9 +183,9 @@ def test_unexpected_extraction_setup_error_releases_hold_without_charging(
     def unavailable(*_args, **_kwargs):
         raise OSError("synthetic local storage failure")
 
-    monkeypatch.setattr(api_app, "works_for_run", unavailable)
+    patch_api(monkeypatch, "works_for_run", unavailable)
     with pytest.raises(OSError):
-        api_app._execute_extraction(
+        api_attr("_execute_extraction")(
             run_id, ["finding"], action_id, work_ids=work_ids, capacity_costs=costs
         )
     assert _ledger(run_id) == []
@@ -200,8 +201,8 @@ def test_legacy_prepaid_extraction_job_is_not_charged_again(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, run_id, action_id, _, _ = _batch(settings, monkeypatch, legacy=True)
-    monkeypatch.setattr(api_app, "extract_for_work", _result)
-    api_app._execute_extraction(run_id, ["finding"], action_id)
+    patch_api(monkeypatch, "extract_for_work", _result)
+    api_attr("_execute_extraction")(run_id, ["finding"], action_id)
     assert _ledger(run_id) == [24]
 
 
@@ -323,7 +324,7 @@ def test_extraction_finalizer_rejects_cross_workspace_or_wrong_resource(
 def _table_client(org_id: int) -> TestClient:
     """Isolate the table serializer from unrelated authentication setup."""
     app = api_app.create_app()
-    app.dependency_overrides[api_app.require_auth] = lambda: AuthContext(
+    app.dependency_overrides[api_attr("require_auth")] = lambda: AuthContext(
         user_id=1, org_id=org_id, token_id=1, role="owner", email="synthetic@example.test"
     )
     return TestClient(app)
@@ -481,9 +482,9 @@ def test_paused_extraction_table_can_retry_only_unfinished_rows(
         row.payload = {"finding": {"value": "Keep this result", "verified": True}}
     monkeypatch.setenv("SIX_JOBS_BACKEND", "database")
     get_settings.cache_clear()
-    monkeypatch.setattr(api_app, "available_specs", lambda: ["synthetic"])
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "available_specs", lambda: ["synthetic"])
+    patch_api(
+        monkeypatch,
         "_final_decisions",
         lambda *_args: {work_id: SimpleNamespace(verdict="include") for work_id in work_ids},
     )

@@ -11,13 +11,14 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-import sixsentences_server.api.app as appmod
 import sixsentences_server.interviews.live as livemod
 import sixsentences_server.jobs as jobs
-from sixsentences_server.api.app import _privacy_export_tables, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.auth import add_member, authenticate, create_api_key
 from sixsentences_server.core.db import (
@@ -506,8 +507,10 @@ def test_ask_is_grounded_idempotent_and_does_not_block_appends(
             outcome="completed",
         )
 
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", fake_turn)
     asker = TestClient(client.app)
@@ -579,8 +582,10 @@ def test_ask_grounding_and_provider_failures_are_terminal_and_safe(
         provider_calls += 1
         return InterviewAgentTurn(answer="Unsupported answer", quotes=[], outcome="completed")
 
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", ungrounded)
     request = {"client_request_id": "ungrounded-question-0001", "question": "What is unsupported?"}
@@ -665,8 +670,10 @@ def test_live_ask_follow_up_receives_bounded_prior_chat_context(
             outcome="completed",
         )
 
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", grounded_turn)
     first = client.post(
@@ -826,8 +833,10 @@ def test_durable_live_ask_acks_before_provider_and_uses_frozen_cutoff_after_comp
         seen_text.extend(str(item["text"]) for item in kwargs["segments"])
         return _grounded_live_turn()
 
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", turn)
     request = {
@@ -951,8 +960,10 @@ def test_duplicate_segment_retry_returns_the_latest_segment_cutoff(
     session_id = _create_session(client)["id"]
     first = _append(client, session_id)
     cutoff = int(first.json()["last_event_sequence"])
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", _grounded_live_turn)
     completed = client.post(
@@ -979,8 +990,10 @@ def test_cancelled_session_still_completes_its_frozen_live_ask(
     session_id = _create_session(client)["id"]
     cutoff = int(_append(client, session_id).json()["last_event_sequence"])
     _database_jobs(monkeypatch)
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", _grounded_live_turn)
     accepted = client.post(
@@ -1060,8 +1073,10 @@ def test_live_ask_worker_retry_reuses_snapshot_and_charges_once(
             raise TimeoutError("transient-provider-detail")
         return _grounded_live_turn()
 
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "run_interview_agent", flaky)
     accepted = client.post(
@@ -1113,8 +1128,10 @@ def test_live_ask_final_job_failure_does_not_terminalize_a_colliding_run(
     session_id = _create_session(client)["id"]
     cutoff = int(_append(client, session_id).json()["last_event_sequence"])
     _database_jobs(monkeypatch)
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
 
     def fail(*_args: Any, **_kwargs: Any) -> InterviewAgentTurn:

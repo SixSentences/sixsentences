@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
@@ -152,7 +153,7 @@ def test_writer_links_survey_instrument_summary_and_response_rows(
                 model="fake",
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     response = client.post(
         f"/writer/{doc['public_id']}/chat",
         json={"message": "Describe the instrument and the confidence result."},

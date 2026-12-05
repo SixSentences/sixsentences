@@ -6,13 +6,13 @@ import time
 from pathlib import Path
 
 import pytest
+from api_seams import patch_api
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 import sixsentences_server.acquisition.pdf as pdf_module
-import sixsentences_server.api.app as app_module
 from sixsentences_server.acquisition.pdf import extract_page_text_range
-from sixsentences_server.api.app import (
+from sixsentences_server.api.writing.chat import (
     WriterChatSelection,
     _verified_writer_chat_selection,
 )
@@ -271,8 +271,8 @@ def test_unrelated_synctex_coordinate_is_not_promoted_to_source_provenance(
         + ("filler context without matching vocabulary\n" * 300)
         + quote
     )
-    monkeypatch.setattr(
-        app_module,
+    patch_api(
+        monkeypatch,
         "synctex_inverse",
         lambda **_kwargs: {"path": "main.tex", "line": 1, "column": 1},
     )

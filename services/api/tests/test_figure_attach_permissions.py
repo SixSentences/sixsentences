@@ -8,7 +8,8 @@ from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from sqlalchemy import select
 
-from sixsentences_server.api.app import FigureAttach, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.datahub.figures import FigureAttach
 from sixsentences_server.config import Settings
 from sixsentences_server.core.auth import AuthContext
 from sixsentences_server.core.db import (
