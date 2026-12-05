@@ -10,6 +10,12 @@ equivalents for Python package metadata.
 
 ### Fixed
 
+- Pull the released images from `ghcr.io/somnaiseresearch`, where they moved when the
+  GitHub organization was renamed. The old `ghcr.io/sixsentences` path now answers
+  "denied", so the upgrade rehearsal failed for every pull request. The digests are
+  unchanged; CI, the release workflows, the baseline contract and the documentation
+  now name the new path.
+
 - Give the voice-relay tests ten seconds, named `HANG_GUARD_SECONDS`, to see the relay
   finish instead of one or two. The cancellation tests cancel the relay and then wait
   for its shielded cleanup, which on a runner at half speed took longer than the second
@@ -57,6 +63,12 @@ equivalents for Python package metadata.
   and sorting in the web client.
 
 ### Security
+
+- Ship the web runtime image without npm, npx, Yarn and Corepack. The standalone
+  server only needs node, and the npm bundled with `node:22-alpine` carried
+  `cross-spawn` 7.0.6 (CVE-2026-137199, critical), which failed the image scan for
+  every pull request. The build stages keep their package managers, and the lockfile
+  now resolves `cross-spawn` 7.1.2 for the build tooling.
 
 - Lock certifi 2026.10.19 and Pillow 13.0.0, past GHSA-6q48-6c7w-9gw2 (certifi bundled emSign
   root certificates that were compromised) and CVE-2026-112403 (Pillow). Both failed the

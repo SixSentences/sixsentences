@@ -446,7 +446,7 @@ jobs:
           python deploy/community/rehearse.py --confirm DISPOSABLE \
             --api-image "sixsentences-community-api:$IMAGE_TAG" \
             --web-image "sixsentences-community-web:$IMAGE_TAG" \
-            --upgrade-from ghcr.io/sixsentences/community-api@sha256:31b374cfb4b45c2cceb6a609d3b0ec8853ee47cd0a3d1588dfa48305bcb3498d \
+            --upgrade-from ghcr.io/somnaiseresearch/community-api@sha256:31b374cfb4b45c2cceb6a609d3b0ec8853ee47cd0a3d1588dfa48305bcb3498d \
             --report "$RUNNER_TEMP/community-rehearsal.json"
       - name: Retain sanitized tagged deployment evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

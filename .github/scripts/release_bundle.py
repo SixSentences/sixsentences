@@ -170,7 +170,7 @@ def _image_evidence(files: dict[str, bytes], root: Path, tag: str, revision: str
     for kind, reference in zip(("api", "web"), refs, strict=True):
         _require(
             re.fullmatch(
-                rf"ghcr\.io/sixsentences/community-{kind}@sha256:[0-9a-f]{{64}}", reference
+                rf"ghcr\.io/somnaiseresearch/community-{kind}@sha256:[0-9a-f]{{64}}", reference
             )
             is not None,
             "invalid image reference",

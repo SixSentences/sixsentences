@@ -98,8 +98,8 @@ runtime evidence, its approved images let a localhost deployment skip the build:
 
 ```console
 RELEASE=v0.2.0-alpha.4  # use a published release with image evidence attached
-export SIX_API_IMAGE=ghcr.io/sixsentences/community-api:$RELEASE
-export SIX_WEB_IMAGE=ghcr.io/sixsentences/community-web:$RELEASE-localhost
+export SIX_API_IMAGE=ghcr.io/somnaiseresearch/community-api:$RELEASE
+export SIX_WEB_IMAGE=ghcr.io/somnaiseresearch/community-web:$RELEASE-localhost
 make up
 ```
 
