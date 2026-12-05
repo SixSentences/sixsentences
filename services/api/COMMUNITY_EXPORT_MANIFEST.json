@@ -1993,10 +1993,10 @@
       "sha256": "8bcfc94dfa2022aa71381f9535c27f77722f5a7cce9812b3a3118975e55150be"
     },
     {
-      "bytes": 9066,
+      "bytes": 10635,
       "mode": "0644",
       "path": "tests/conftest.py",
-      "sha256": "dbca26ac1f340dd1fdc7ff1e03c9ee44a7c471a5639ae65f6665a95497aa0cff"
+      "sha256": "7d256382aec601c71ad6937967c253b7d725289811cf3dc07e07b5de57310d12"
     },
     {
       "bytes": 15712,

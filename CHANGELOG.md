@@ -64,6 +64,11 @@ equivalents for Python package metadata.
   have failed verification. Repository, badge, citation, package, governance and issue links
   point at the renamed organization as well, so they no longer depend on GitHub's redirect
   from a name that someone else could register.
+- Keep the API test suite offline. Upload, paper chat, agent tool and voice relay tests
+  sent real requests to OpenAlex, arXiv and the Gemini API from every run, waited through
+  provider retries and depended on the providers' answers. An autouse fixture now refuses
+  every request that would leave the machine with HTTP 403, which the code under test
+  already handles as a provider refusal; the suite runs about a third faster.
 - Pull the released images from `ghcr.io/somnaiseresearch`, where they moved when the
   GitHub organization was renamed. The old `ghcr.io/sixsentences` path now answers
   "denied", so the upgrade rehearsal failed for every pull request. The digests are

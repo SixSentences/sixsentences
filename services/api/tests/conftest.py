@@ -7,6 +7,7 @@ import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -122,6 +123,42 @@ def _no_provider_keys(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv(spec.key_env, "")
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "")
     monkeypatch.setenv("SIX_TYPESAFE_API_KEY", "")
+
+
+_LOCAL_HOSTS = frozenset({"testserver", "localhost", "127.0.0.1", "::1"})
+
+
+def _refuse_outbound(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(403, request=request, text="outbound network access is disabled in tests")
+
+
+@pytest.fixture(autouse=True)
+def _no_outbound_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Refuse every HTTP request that would leave the machine.
+
+    Uploads, paper chats and agent tools look works up on OpenAlex and arXiv as a
+    side effect. Unguarded, those tests sent real queries from every run, waited
+    through provider retries, and depended on the providers' answers. A 403 is not
+    retried and reads as a provider refusal, the path these tests already cover.
+    Requests through an explicit test transport, or to local hosts, are unaffected.
+    """
+    send = httpx.HTTPTransport.handle_request
+    send_async = httpx.AsyncHTTPTransport.handle_async_request
+
+    def handle(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        if request.url.host in _LOCAL_HOSTS:
+            return send(self, request)
+        return _refuse_outbound(request)
+
+    async def handle_async(
+        self: httpx.AsyncHTTPTransport, request: httpx.Request
+    ) -> httpx.Response:
+        if request.url.host in _LOCAL_HOSTS:
+            return await send_async(self, request)
+        return _refuse_outbound(request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle_async)
 
 
 @pytest.fixture()
