@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useFirstRunSetup } from "@/lib/first-run-setup";
 import { useSignupStatus } from "@/lib/signup-control";
 import { captureResearchQuestionFromHash } from "@/lib/research-question-handoff";
 import { safeAgentArtifactHref } from "@/lib/safe-agent-display";
@@ -29,6 +30,7 @@ function postLoginDestination(): string {
 export default function LoginPage() {
   const { status, signIn } = useAuth();
   const signup = useSignupStatus();
+  const setup = useFirstRunSetup();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +40,8 @@ export default function LoginPage() {
   useEffect(() => {
     captureResearchQuestionFromHash();
     if (status === "signed-in") router.replace(postLoginDestination());
-  }, [status, router]);
+    else if (setup.data?.required) router.replace("/setup");
+  }, [status, setup.data?.required, router]);
 
   async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

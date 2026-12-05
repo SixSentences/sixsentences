@@ -83,6 +83,25 @@ export type RegisterResponse =
 
 export type GoogleAuthResponse = LoginResponse | RegisterResponse;
 
+/** Whether a deployment still needs its first account, and whether the browser may create it. */
+export interface FirstRunSetupStatus {
+  required: boolean;
+  available: boolean;
+}
+
+export interface FirstRunSetupRequest {
+  name: string;
+  email: string;
+  password: string;
+  org_name: string;
+}
+
+export interface FirstRunSetupResponse {
+  token: string;
+  user: { id: number; email: string; role: Role };
+  org_id: number;
+}
+
 export interface ChatModelOption {
   id: string;
   provider?: string;

@@ -15,50 +15,47 @@
     "contract_sha256": "f1f468fad354cf18c0a4d4b35c49a2578e450a3a8b4ac57afe12259f5b1abce6"
   },
   "community": {
-    "http_operations": 402,
+    "http_operations": 405,
     "websockets": 1,
     "methods": {
       "DELETE": 41,
-      "GET": 159,
+      "GET": 161,
       "PATCH": 30,
-      "POST": 165,
+      "POST": 166,
       "PUT": 7
     },
-    "contract_sha256": "5efb0a23b5014a5834287dfbf637ef5508e87ed2c83148113dd86fe607f9b8ca",
+    "contract_sha256": "f89cec3e81789f22c07754e008a3100e780f0fae576350a17469e3495f409e83",
     "additions": [
       "GET /auth/pinboard",
+      "GET /auth/setup",
+      "POST /auth/setup",
       "PUT /auth/pinboard"
     ],
     "noncommercial_gaps": []
   },
   "open_web": {
     "source_path": "apps/web/src/lib/api.ts",
-    "source_sha256": "a88b8831c85e18efa97e93bc9d8d5d38a39ccb3b53af3e0688b4c61002812c11",
-    "central_http_operations": 336,
+    "source_sha256": "896b7e1b05e0ee3a83baa692708ddadf17a5dc8de095fb89a89e2fa3e1d81c89",
+    "central_http_operations": 339,
     "central_methods": {
       "DELETE": 36,
-      "GET": 122,
-      "PATCH": 26,
-      "POST": 145,
-      "PUT": 7
-    },
-    "central_contract_sha256": "deb15a2b536373bceed2127b16c92cc7c5b9cf3f9d80b6bfb0368877dffa032d",
-    "all_api_transport_operations": 351,
-    "all_api_transport_methods": {
-      "DELETE": 36,
-      "GET": 135,
+      "GET": 123,
       "PATCH": 26,
       "POST": 147,
       "PUT": 7
     },
-    "all_api_transport_contract_sha256": "edd057921d11f813382eb27a45dab389b332bb51c234004a55e9cef436e94cba",
-    "implemented": 351,
-    "missing": [],
-    "separate_hosted_gate": {
-      "source_path": "apps/web/src/lib/signup-control.ts",
-      "operation": "GET /auth/signup-status",
-      "community_action": "Remove the hosted signup-control probe; local signup is governed by SIX_SELF_SIGNUP."
-    }
+    "central_contract_sha256": "ae40697be5f0a0a4277cbbc640457841c2aa1b3795980dd5d907c87f8446a303",
+    "all_api_transport_operations": 354,
+    "all_api_transport_methods": {
+      "DELETE": 36,
+      "GET": 136,
+      "PATCH": 26,
+      "POST": 149,
+      "PUT": 7
+    },
+    "all_api_transport_contract_sha256": "0935d57c32b55a8e0e787685d8408fa20eb1ea8f3bb0398aaa3231033e6bc3c5",
+    "implemented": 354,
+    "missing": []
   },
   "excluded_operations": [
     "DELETE /admin/features/{feature_id}",
@@ -80,7 +77,6 @@
     "GET /admin/users/{user_id}/moderation-events",
     "GET /admin/waitlist",
     "GET /auth/account/switching",
-    "GET /auth/signup-status",
     "GET /billing/contracts",
     "GET /billing/contracts/{reference}/documents/{kind}",
     "GET /billing/invoices",

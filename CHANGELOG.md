@@ -8,6 +8,17 @@ equivalents for Python package metadata.
 
 ## [Unreleased]
 
+### Added
+
+- First-run setup in the browser. A local workspace without any account opens on
+  `/setup`, where the first owner is created and signed in. `GET /auth/setup` reports
+  whether an account is still needed; `POST /auth/setup` creates it only while the
+  deployment has no account at all, only when `SIX_DEPLOYMENT_MODE=local`, and under a
+  PostgreSQL advisory lock so two browsers cannot both claim the workspace. TLS
+  deployments keep creating the first owner with `six-community auth create-owner`.
+- `GET /auth/signup-status`, which the sign-in and registration pages already polled.
+  Without it `/register` reported registration as closed even with `SIX_SELF_SIGNUP=true`.
+
 ### Changed
 
 - Set the web client in the typefaces of the hosted SixSentences app: Geist Sans for
@@ -45,6 +56,8 @@ equivalents for Python package metadata.
   only person signing in is the operator. The preflight refuses a non-loopback bind
   address in local mode. TLS deployments keep listening on every interface and keep
   the acceptance gate; existing environment files behave as before.
+- Signing out now revokes the session on the server. The web app cleared its token
+  but never called `POST /auth/logout`, so the token stayed valid until it expired.
 - Give the voice-relay tests ten seconds, named `HANG_GUARD_SECONDS`, to see the relay
   finish instead of one or two. The cancellation tests cancel the relay and then wait
   for its shielded cleanup, which on a runner at half speed took longer than the second

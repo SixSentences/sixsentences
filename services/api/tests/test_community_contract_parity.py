@@ -56,18 +56,23 @@ def test_core_to_community_boundary_is_exact() -> None:
     excluded = set(parity["excluded_operations"])
     additions = set(parity["community"]["additions"])
 
-    assert len(community) == parity["community"]["http_operations"] == 402
+    assert len(community) == parity["community"]["http_operations"] == 405
     assert websockets == parity["community"]["websockets"] == 1
     assert _method_counts(community) == parity["community"]["methods"]
     assert _digest(community) == parity["community"]["contract_sha256"]
     assert not community & excluded
-    assert additions == {"GET /auth/pinboard", "PUT /auth/pinboard"}
+    assert additions == {
+        "GET /auth/pinboard",
+        "GET /auth/setup",
+        "POST /auth/setup",
+        "PUT /auth/pinboard",
+    }
     assert additions <= community
     assert parity["community"]["noncommercial_gaps"] == []
 
     # New community features do not rewrite the pinned historical export provenance.
     reconstructed_core = (community - additions) | excluded
-    assert len(excluded) == 63
+    assert len(excluded) == 62
     assert len(reconstructed_core) == parity["core"]["http_operations"] == 463
     assert _method_counts(reconstructed_core) == parity["core"]["methods"]
     assert _digest(reconstructed_core) == parity["core"]["contract_sha256"]
@@ -116,13 +121,13 @@ def test_checked_open_web_has_zero_community_gaps_when_present() -> None:
     central = checker.extract_central_client_contracts(source)
 
     assert hashlib.sha256(source.encode()).hexdigest() == expected["source_sha256"]
-    assert len(central) == expected["central_http_operations"] == 336
+    assert len(central) == expected["central_http_operations"] == 339
     assert (
         _method_counts({f"{item.method} {item.path}" for item in central})
         == expected["central_methods"]
     )
     assert checker.contract_sha256(central) == expected["central_contract_sha256"]
-    assert len(required) == expected["all_api_transport_operations"] == 351
+    assert len(required) == expected["all_api_transport_operations"] == 354
     assert (
         _method_counts({f"{item.method} {item.path}" for item in required})
         == expected["all_api_transport_methods"]

@@ -80,6 +80,9 @@ import type {
   LiveTranscriptSegment,
   LiveTranscriptSegmentCreate,
   LoginResponse,
+  FirstRunSetupRequest,
+  FirstRunSetupResponse,
+  FirstRunSetupStatus,
   GoogleAuthResponse,
   ExportFormat,
   Figure,
@@ -1176,9 +1179,18 @@ export const api = {
       body: { token, password },
       auth: false,
     }),
+  firstRunSetupStatus: () =>
+    request<FirstRunSetupStatus>("/auth/setup", { auth: false }),
+  completeFirstRunSetup: (body: FirstRunSetupRequest) =>
+    request<FirstRunSetupResponse>("/auth/setup", {
+      method: "POST",
+      body,
+      auth: false,
+    }),
 
   // -- account --------------------------------------------------------------
   me: () => request<Me>("/auth/me"),
+  logout: () => request<{ logged_out: boolean }>("/auth/logout", { method: "POST" }),
   acceptCurrentLegalTerms: (body: {
     age_requirement_confirmed: boolean;
     terms_accepted: boolean;

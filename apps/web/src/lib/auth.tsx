@@ -224,6 +224,11 @@ export function AuthProvider({
   const signOut = useCallback(() => {
     resolutionRef.current += 1;
     setIsResolving(false);
+    if (getToken()) {
+      // The request captures the token before clearToken() below runs, so the
+      // server revokes this session even though the browser forgets it first.
+      void api.logout().catch(() => undefined);
+    }
     clearToken();
     leaveAuthenticatedIdentity(true);
     setMe(null);

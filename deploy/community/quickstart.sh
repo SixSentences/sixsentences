@@ -151,9 +151,18 @@ if ! compose exec -T api six-community doctor; then
 fi
 
 PUBLIC_ORIGIN="$(awk 'index($0, "SIX_PUBLIC_ORIGIN=") == 1 { print substr($0, 19); exit }' "$ENV_FILE" | tr -d '\r')"
+DEPLOYMENT_MODE="$(awk 'index($0, "SIX_DEPLOYMENT_MODE=") == 1 { print substr($0, 21); exit }' "$ENV_FILE" | tr -d '\r')"
+SETUP_REQUIRED="$(compose exec -T api python -c 'import json, urllib.request; print(str(json.load(urllib.request.urlopen("http://127.0.0.1:8000/auth/setup", timeout=10))["required"]).lower())' 2>/dev/null || echo unknown)"
 
 OWNER_COMMAND="docker compose --env-file $ENV_FILE run --rm api six-community auth create-owner --email you@example.org --org \"My Lab\""
-if [[ "$CREATE_OWNER" != "true" ]]; then
+if [[ "$DEPLOYMENT_MODE" == "local" && "$SETUP_REQUIRED" == "true" ]]; then
+  step "First owner"
+  echo "Open ${PUBLIC_ORIGIN:-the public origin} in your browser and create your account."
+  echo "The browser setup closes as soon as the first account exists."
+elif [[ "$SETUP_REQUIRED" == "false" ]]; then
+  step "First owner"
+  echo "This workspace already has an account."
+elif [[ "$CREATE_OWNER" != "true" ]]; then
   step "First owner"
   echo "Create the first account yourself:"
   echo "  $OWNER_COMMAND"

@@ -127,6 +127,9 @@ class Settings(BaseSettings):
     target_recall: float = 0.95
     # Existing account login and password recovery remain available when closed.
     self_signup: bool = False
+    # "local" marks a loopback-only workspace whose first account may be created
+    # from the browser. Any other deployment keeps that path closed.
+    deployment_mode: Literal["local", "tls"] = "tls"
     # Public accounts must spend a one-time email token before login. Tests
     # may disable this explicitly; deployment keeps it on before signup opens.
     require_email_verification: bool = True

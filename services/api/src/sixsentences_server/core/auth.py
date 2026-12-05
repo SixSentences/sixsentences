@@ -19,7 +19,7 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from sixsentences_server.core.assistant_preferences import (
@@ -247,6 +247,10 @@ class GoogleAccountLinkRequired(AuthError):
     """An email match is not strong enough to link an existing account."""
 
 
+class SetupAlreadyCompletedError(AuthError):
+    """The deployment already has an account, so first-run setup is closed."""
+
+
 @dataclass(frozen=True)
 class GoogleAuthResult:
     user: User
@@ -407,6 +411,27 @@ def register(
     user = provision_owner(session, email, password, org_name, first_name)
     token = _issue_token(session, user, "session", ttl=SESSION_TTL)
     return (user, token)
+
+
+# Serializes concurrent first-run setups on PostgreSQL; the value only has
+# to be stable and distinct from other advisory locks in the database.
+_FIRST_RUN_SETUP_LOCK = 0x53_49_58_53_45_54
+
+
+def needs_first_run_setup(session: Session) -> bool:
+    """Return whether the deployment has no account at all yet."""
+    return session.scalar(select(User.id).limit(1)) is None
+
+
+def complete_first_run_setup(
+    session: Session, email: str, password: str, org_name: str, first_name: str = ""
+) -> tuple[User, str]:
+    """Create the first owner exactly once and return it with a session token."""
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _FIRST_RUN_SETUP_LOCK})
+    if not needs_first_run_setup(session):
+        raise SetupAlreadyCompletedError("this workspace is already set up")
+    return register(session, email, password, org_name, first_name)
 
 
 def provision_owner(

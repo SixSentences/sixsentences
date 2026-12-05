@@ -84,14 +84,16 @@ cd sixsentences
 make up
 ```
 
-Open <http://localhost> and sign in.
+Open <http://localhost> and create your account. A new local workspace opens on
+a setup page; the first account becomes the workspace owner, and the setup page
+closes once it exists.
 
 `make up` runs [`deploy/community/quickstart.sh`](deploy/community/quickstart.sh):
 it writes a private local configuration, runs the fail-closed preflight, builds
-the images, starts the stack health-gated, and prompts once for the first owner
-account. That last step matters — self-signup is off until you configure mail,
-so without an owner account nobody can sign in. The script never overwrites an
-existing configuration and prints no secret value.
+the images and starts the stack health-gated. The script never overwrites an
+existing configuration and prints no secret value. A deployment published under
+its own domain does not offer browser setup; there the script prompts once for
+the first owner, because self-signup stays off until mail is configured.
 
 After the unified release workflow publishes the complete `IMAGE_DIGESTS` and
 runtime evidence, its approved images let a localhost deployment skip the build:
