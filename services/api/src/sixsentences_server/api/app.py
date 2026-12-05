@@ -525,11 +525,14 @@ from sixsentences_server.llm.base import (
     TaskType,
 )
 from sixsentences_server.llm.models import (
+    AI_NOT_CONFIGURED_MESSAGE,
     AUTO_ID,
     ChatModel,
+    ai_unavailable_message,
     available_chat_models,
     pinned_ref,
     resolve_chat_model,
+    workspace_ai_available,
 )
 from sixsentences_server.llm.pool import LLMPool
 from sixsentences_server.llm.providers import ProviderError, available_specs
@@ -4051,6 +4054,7 @@ def _public_run_error(value: object) -> str | None:
         _GENERIC_RUN_FAILURE,
         _CORPUS_UNAVAILABLE_MESSAGE,
         _PUBMED_RUNTIME_UNAVAILABLE_MESSAGE,
+        AI_NOT_CONFIGURED_MESSAGE,
     }:
         return raw
     return _GENERIC_RUN_FAILURE
@@ -9022,6 +9026,7 @@ def create_app() -> FastAPI:
                 "web_search": get_settings().websearch_enabled,
                 "pubmed": get_settings().pubmed_ready,
             },
+            "ai_available": workspace_ai_available(),
             "models": [_model_payload(model, unlocked=True) for model in available_chat_models()],
         }
 
@@ -11416,7 +11421,7 @@ def create_app() -> FastAPI:
             except EntitlementError as exc:
                 raise _http_402(exc) from exc
             except LLMConfigError as exc:
-                raise HTTPException(503, "The AI assistant is not available right now.") from exc
+                raise HTTPException(503, ai_unavailable_message()) from exc
             except SlidesDraftError as exc:
                 raise HTTPException(502, str(exc)) from exc
             slides = WriterDocumentRow(
@@ -14159,7 +14164,7 @@ def create_app() -> FastAPI:
             except EntitlementError as exc:
                 raise _http_402(exc) from exc
             except LLMConfigError as exc:
-                raise HTTPException(503, "The AI assistant is not available right now.") from exc
+                raise HTTPException(503, ai_unavailable_message()) from exc
             mutation = apply_survey_actions(
                 title=row.title,
                 description=row.description,
@@ -15057,7 +15062,7 @@ def create_app() -> FastAPI:
             except EntitlementError as exc:
                 raise _http_402(exc) from exc
             except LLMConfigError as exc:
-                raise HTTPException(503, "The AI assistant is not available right now.") from exc
+                raise HTTPException(503, ai_unavailable_message()) from exc
             results: list[dict[str, Any]] = []
             profile_changed = False
 
@@ -18033,7 +18038,7 @@ def create_app() -> FastAPI:
             except EntitlementError as exc:
                 raise _http_402(exc) from exc
             except LLMConfigError as exc:
-                raise HTTPException(503, "The AI assistant is not available right now.") from exc
+                raise HTTPException(503, ai_unavailable_message()) from exc
             raise_if_cancelled()
             require_same_transcript_revision()
             answer = turn.answer
@@ -19887,7 +19892,7 @@ def create_app() -> FastAPI:
             except EntitlementError as exc:
                 raise _http_402(exc) from exc
             except LLMConfigError as exc:
-                raise HTTPException(503, "The AI assistant is not available right now.") from exc
+                raise HTTPException(503, ai_unavailable_message()) from exc
             proposals: list[dict[str, Any]] = []
             if body.auto_apply:
                 if session.get_bind().dialect.name == "sqlite":
@@ -29130,7 +29135,7 @@ def create_app() -> FastAPI:
             except LLMConfigError as exc:
                 raise HTTPException(
                     503,
-                    "The AI assistant is not available right now. Please try again shortly.",
+                    ai_unavailable_message(),
                 ) from exc
             except ChatError as exc:
                 raise HTTPException(422, str(exc)) from exc
@@ -30487,9 +30492,7 @@ def create_app() -> FastAPI:
                 except EntitlementError as exc:
                     raise _http_402(exc) from exc
                 except LLMConfigError as exc:
-                    raise HTTPException(
-                        503, "The AI assistant is not available right now."
-                    ) from exc
+                    raise HTTPException(503, ai_unavailable_message()) from exc
             return {
                 "id": report.id,
                 "created_at": report.created_at.isoformat(),

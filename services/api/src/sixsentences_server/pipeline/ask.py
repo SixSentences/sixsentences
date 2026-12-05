@@ -111,7 +111,11 @@ from sixsentences_server.core.state import mark_failed, set_status
 from sixsentences_server.core.textutil import strip_dashes
 from sixsentences_server.corpus.duckdb_store import CorpusNotSyncedError, DuckDBCorpus
 from sixsentences_server.llm.base import LLMCancelledError, LLMResponse, TaskType
-from sixsentences_server.llm.models import resolve_chat_model
+from sixsentences_server.llm.models import (
+    ai_unavailable_message,
+    resolve_chat_model,
+    workspace_ai_available,
+)
 from sixsentences_server.llm.pool import LLMPool
 from sixsentences_server.pipeline.dedup import dedup_by_title, merge_same_study
 from sixsentences_server.pipeline.run import (
@@ -1555,11 +1559,13 @@ def execute_ask(session: Session, run: Run, *, pool: LLMPool | None) -> None:
     set_status(run, RunStatus.RUNNING)
     session.flush()
     if pool is None or not pool.has_strong():
-        mark_failed(
-            run,
-            "The AI assistant is not available right now, so this question "
-            "could not be answered. Please try again.",
-        )
+        if not workspace_ai_available():
+            logging.getLogger(__name__).warning(
+                "quick answer %s failed: no AI model is configured; set SIX_GEMINI_API_KEY "
+                "and SIX_GEMINI_DATA_PROCESSING_CONFIRMED=true",
+                run.id,
+            )
+        mark_failed(run, ai_unavailable_message())
         return
     _attach_usage_sink(session, run, pool)
 

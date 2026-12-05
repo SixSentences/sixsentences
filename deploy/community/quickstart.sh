@@ -112,6 +112,50 @@ else
   bash "$SCRIPT_DIR/init-env.sh" --local --output "$ENV_FILE"
 fi
 
+env_file_value() {
+  awk -v key="$1" 'index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' "$ENV_FILE" | tr -d '\r'
+}
+
+# Offers the one provider key a local workspace needs for its AI features. The
+# key is read without echo, passed to awk through the environment and written
+# into the mode-0600 file atomically; it never appears in output or arguments.
+offer_gemini_key() {
+  [[ -t 0 ]] || return 0
+  [[ "$(env_file_value SIX_DEPLOYMENT_MODE)" == "local" ]] || return 0
+  [[ -z "$(env_file_value SIX_GEMINI_API_KEY)" ]] || return 0
+  step "AI model"
+  echo "Quick answers, screening and writing help run on Google Gemini. Content you send"
+  echo "to these features is processed by Google under the terms of your API key."
+  local gemini_key confirm temp_file
+  read -r -s -p "Gemini API key (Enter to skip): " gemini_key
+  echo
+  if [[ -z "$gemini_key" ]]; then
+    echo "Skipped. Add SIX_GEMINI_API_KEY to $ENV_FILE later and run 'make update'."
+    return 0
+  fi
+  if [[ ! "$gemini_key" =~ ^[A-Za-z0-9_-]{20,200}$ ]]; then
+    echo "That does not look like a Gemini API key, so nothing was saved."
+    return 0
+  fi
+  read -r -p "Send research content to Gemini for these features? [y/N] " confirm
+  if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
+    echo "Skipped. Nothing was saved."
+    return 0
+  fi
+  temp_file="$(umask 077 && mktemp "$ENV_FILE.tmp.XXXXXX")"
+  GEMINI_KEY="$gemini_key" awk '
+    index($0, "SIX_GEMINI_API_KEY=") == 1 { print "SIX_GEMINI_API_KEY=" ENVIRON["GEMINI_KEY"]; next }
+    index($0, "SIX_GEMINI_DATA_PROCESSING_CONFIRMED=") == 1 { print "SIX_GEMINI_DATA_PROCESSING_CONFIRMED=true"; next }
+    { print }
+  ' "$ENV_FILE" >"$temp_file"
+  chmod 600 "$temp_file"
+  mv -- "$temp_file" "$ENV_FILE"
+  unset gemini_key
+  echo "Saved. AI features are enabled once the stack starts."
+}
+
+offer_gemini_key
+
 step "Preflight"
 bash "$SCRIPT_DIR/preflight.sh" "$ENV_FILE"
 

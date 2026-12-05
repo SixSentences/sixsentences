@@ -295,10 +295,10 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "bytes": 1528120,
+      "bytes": 1528070,
       "mode": "0644",
       "path": "src/sixsentences_server/api/app.py",
-      "sha256": "698d7b6299ea124b9e45653a48ee6d07d365badc2c68690c78412f028b5ea8e6"
+      "sha256": "97666052c4b5fc3a6fd3b81b03fce04498b4ac6c945613bad4ec49ce49f3d690"
     },
     {
       "bytes": 18781,
@@ -325,10 +325,10 @@
       "sha256": "3e642b2e340697f087a6d6c58edb63eec523e2bc5871e714a6dc1f6c6bff7400"
     },
     {
-      "bytes": 419905,
+      "bytes": 419923,
       "mode": "0644",
       "path": "src/sixsentences_server/chat/service.py",
-      "sha256": "2e2f849f51c83b137bbc2c26955956cfcbecb5ecc7712de7bb1e0ebf8576286b"
+      "sha256": "e013bed8d78c2cfccb2a5d5ec05cc307882f21a57c84ae56066e639e60955f25"
     },
     {
       "bytes": 31309,
@@ -871,10 +871,10 @@
       "sha256": "76d174e98624e67fc3566740c74fc0797335164130f418556efd7d7b97bb1fb7"
     },
     {
-      "bytes": 9504,
+      "bytes": 10252,
       "mode": "0644",
       "path": "src/sixsentences_server/llm/models.py",
-      "sha256": "5a86b3c86f174f08e9f90018c702856e91e2a2c9612a041aeabcfe96ccec227a"
+      "sha256": "63ea766db6491bdfd4696ec4122dd1d2b9f70924b8ad0fcc7e5f505d7ea0930f"
     },
     {
       "bytes": 22717,
@@ -937,10 +937,10 @@
       "sha256": "4938aa7c4873a7bf2e7392333d41a0a34a51592e34b84fc433bab5f8b46142ca"
     },
     {
-      "bytes": 6107,
+      "bytes": 6487,
       "mode": "0644",
       "path": "src/sixsentences_server/ops/doctor.py",
-      "sha256": "58c0c96d691c01b4dba32b4260b3584430eea5b488ef43614c86dfcd893bc95b"
+      "sha256": "971ac2bb5686285d02ca59e893bc3c7bdfe72bd369af45a6ea3c19c8ca0614bc"
     },
     {
       "bytes": 7519,
@@ -991,10 +991,10 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "bytes": 118095,
+      "bytes": 118316,
       "mode": "0644",
       "path": "src/sixsentences_server/pipeline/ask.py",
-      "sha256": "6e3e4d9368348379885196459418ec1fc9d00a27b6ca11dc5a109caa49449bc0"
+      "sha256": "6046dd7177caa93db068d6a0f9d89f789899079660b570088a748ef883190e6d"
     },
     {
       "bytes": 2363,
@@ -1531,6 +1531,12 @@
       "sha256": "7826b7d0c14a74fc868a175a1e5551eb41e21bf6ea1f15a45a8b7ec4d13063d5"
     },
     {
+      "bytes": 2421,
+      "mode": "0644",
+      "path": "tests/test_ai_setup_visibility.py",
+      "sha256": "81f37e14233b9e9bbf3ac93416f5f900b7b181f3bbde07d7999d3adf376e5072"
+    },
+    {
       "bytes": 117557,
       "mode": "0644",
       "path": "tests/test_api.py",
@@ -1585,10 +1591,10 @@
       "sha256": "70a7e10da6799f45cf9e39d906077ba608a24790229571b5453f2e48b91fe1e7"
     },
     {
-      "bytes": 6147,
+      "bytes": 6145,
       "mode": "0644",
       "path": "tests/test_chat.py",
-      "sha256": "6929aea7bf40296195bf844ae52479fe16637ab28554fd829f880409c5757014"
+      "sha256": "059cd4801f87be0cf8d60e043dd2c4823d48aca9fa22dff0eea0418bc46416f1"
     },
     {
       "bytes": 11424,

@@ -18,6 +18,15 @@ equivalents for Python package metadata.
   deployments keep creating the first owner with `six-community auth create-owner`.
 - `GET /auth/signup-status`, which the sign-in and registration pages already polled.
   Without it `/register` reported registration as closed even with `SIX_SELF_SIGNUP=true`.
+- Say when a workspace has no AI model instead of asking to try again. Quick answers,
+  chat and writing help without a configured Gemini route now explain that the operator
+  has to set one up, the model catalog reports `ai_available`, the composer links the
+  setup guide, failed quick answers log the missing settings, and `doctor` lists
+  `AI models` first among the providers. A configured deployment keeps the temporary
+  "try again" message for provider outages.
+- `make up` offers to store a Gemini API key for a local workspace. The key is read
+  without echo, requires an explicit confirmation of the data processing, and is written
+  into the mode-0600 environment file without appearing in output or process arguments.
 
 ### Changed
 

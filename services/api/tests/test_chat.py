@@ -100,7 +100,7 @@ def test_chat_requires_a_configured_model(corpus: DuckDBCorpus) -> None:
         run = Run(org_id=org.id, project_id=project.id, question="q", status="pending")
         session.add(run)
         session.flush()
-        with pytest.raises(ChatError, match="not available right now"):
+        with pytest.raises(ChatError, match="No AI model is set up"):
             answer_question(session, run, pool, "anything?")
 
 

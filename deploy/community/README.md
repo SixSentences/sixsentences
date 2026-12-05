@@ -155,6 +155,26 @@ in local mode. Because its single user is also its operator, local mode sets
 `SIX_ENFORCE_LEGAL_ACCEPTANCE=false`: there are no operator terms to accept.
 TLS mode listens on every interface and keeps the acceptance gate on.
 
+## AI models
+
+Quick answers, the research assistant, screening and writing help send workspace
+content to one model route: Google Gemini, called directly with the operator's key.
+Without that key these features report that no AI model is set up; the library,
+manuscripts, data hub, surveys and literature metadata keep working.
+
+`make up` offers to store a key for a local workspace. To add one later, set both
+values in `.env.selfhost` and apply them:
+
+```console
+SIX_GEMINI_API_KEY=your-key
+SIX_GEMINI_DATA_PROCESSING_CONFIRMED=true
+make update
+```
+
+The confirmation records that the operator accepts Google's processing of the
+content sent to these features under the key's terms; the key alone never enables
+egress. `make doctor` reports the state as `AI models`.
+
 ## External services
 
 All external features are off when their credentials are empty.

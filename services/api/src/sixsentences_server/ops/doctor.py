@@ -121,6 +121,14 @@ def _provider_checks(settings: Settings) -> list[Check]:
 
     return [
         Check(
+            "AI models",
+            "ok" if settings.gemini_enabled else "off",
+            "Gemini answers questions, screens records and drafts text"
+            if settings.gemini_enabled
+            else "needs SIX_GEMINI_API_KEY and SIX_GEMINI_DATA_PROCESSING_CONFIRMED=true; "
+            "questions, screening and writing help stay unavailable",
+        ),
+        Check(
             "metadata",
             "ok" if settings.openalex_mailto.strip() else "off",
             "scholarly metadata identifies this deployment by contact address"

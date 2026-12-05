@@ -7,6 +7,7 @@ it is not exposed as a private workspace model selection.
 
 from dataclasses import dataclass
 
+from sixsentences_server.config import get_settings
 from sixsentences_server.llm.base import ModelRef, price_of
 from sixsentences_server.llm.privacy import PRIVATE_DEFAULT_MODEL, PRIVATE_PREMIUM_MODEL
 
@@ -15,6 +16,14 @@ from sixsentences_server.llm.privacy import PRIVATE_DEFAULT_MODEL, PRIVATE_PREMI
 AUTO_ID = PRIVATE_DEFAULT_MODEL
 PUBLIC_RESEARCH_AUTO_ID = "sixsentences-router"
 LEGACY_AUTO_ID = "auto"
+
+AI_NOT_CONFIGURED_MESSAGE = (
+    "No AI model is set up for this workspace yet. The operator enables one with a "
+    "Gemini API key; see the self-hosting guide."
+)
+AI_TEMPORARILY_UNAVAILABLE_MESSAGE = (
+    "The AI assistant is not available right now. Please try again shortly."
+)
 _BLEND_IN, _BLEND_OUT = 4, 1
 
 
@@ -300,3 +309,15 @@ def resolve_chat_model(model_id: str | None, *, allow_locked: bool = False) -> C
 def pinned_ref(entry: ChatModel) -> ModelRef:
     """Report and pin the actual provider/model, never relabel an old route."""
     return ModelRef(entry.provider, entry.model)
+
+
+def workspace_ai_available() -> bool:
+    """Return whether private workspace content has a configured model route."""
+    return get_settings().gemini_enabled
+
+
+def ai_unavailable_message() -> str:
+    """Explain a failed AI action: missing setup or a temporary provider problem."""
+    if not workspace_ai_available():
+        return AI_NOT_CONFIGURED_MESSAGE
+    return AI_TEMPORARILY_UNAVAILABLE_MESSAGE
