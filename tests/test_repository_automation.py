@@ -262,7 +262,7 @@ def test_workflow_job_environment_avoids_step_only_runner_context() -> None:
 
 
 def test_cla_reminder_is_posted_once_and_never_counts_as_the_acceptance() -> None:
-    body = CLA.guidance_body(repository="SixSentences/sixsentences", cla_sha="a" * 40)
+    body = CLA.guidance_body(repository="SomnaiseResearch/sixsentences", cla_sha="a" * 40)
 
     assert CLA.ACCEPTANCE in body
     assert CLA.GUIDANCE_MARKER in body

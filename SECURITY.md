@@ -17,7 +17,7 @@ Do not disclose a suspected vulnerability in an issue, discussion, pull
 request, public fork, test fixture, or demonstration deployment.
 
 Use GitHub's
-[private vulnerability report](https://github.com/SixSentences/sixsentences/security/advisories/new).
+[private vulnerability report](https://github.com/SomnaiseResearch/sixsentences/security/advisories/new).
 If that flow is unavailable, email `legal@sixsentences.com` with the subject
 `CONFIDENTIAL: SixSentences open-source security`.
 

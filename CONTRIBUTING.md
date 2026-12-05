@@ -55,7 +55,7 @@ Three rules keep the backlog honest:
 Claiming is not required for a small fix you have already written, and it is not
 a promise. It is a courtesy to the next person reading the issue list.
 
-Issues labelled [`good first issue`](https://github.com/SixSentences/sixsentences/labels/good%20first%20issue)
+Issues labelled [`good first issue`](https://github.com/SomnaiseResearch/sixsentences/labels/good%20first%20issue)
 are scoped to be finishable without knowing the rest of the system, and each one
 names the files to change and how to check the result.
 

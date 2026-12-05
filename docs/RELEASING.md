@@ -78,7 +78,7 @@ git tag -s v0.2.0-alpha.4 -m "SixSentences v0.2.0-alpha.4"
 git push origin v0.2.0-alpha.4
 gh release create v0.2.0-alpha.4 \
   /absolute/path/to/sixsentences-overview.gif \
-  --repo SixSentences/sixsentences \
+  --repo SomnaiseResearch/sixsentences \
   --verify-tag \
   --draft \
   --prerelease \
@@ -86,7 +86,7 @@ gh release create v0.2.0-alpha.4 \
   --title "SixSentences v0.2.0-alpha.4 · release candidate" \
   --notes "Release automation will replace these draft notes after every gate passes."
 gh workflow run release.yml \
-  --repo SixSentences/sixsentences \
+  --repo SomnaiseResearch/sixsentences \
   --ref main \
   -f tag=v0.2.0-alpha.4
 ```
@@ -297,11 +297,11 @@ authentication error rather than a missing-image error.
 Download release files into an empty directory:
 
 ```console
-gh release download v0.2.0-alpha.4 --repo SixSentences/sixsentences
+gh release download v0.2.0-alpha.4 --repo SomnaiseResearch/sixsentences
 sha256sum --check SHA256SUMS
 sha256sum --check IMAGE_SHA256SUMS
-gh attestation verify sixsentences_engine-0.2.0a4-py3-none-any.whl --repo SixSentences/sixsentences
-gh attestation verify sixsentences_engine-0.2.0a4.tar.gz --repo SixSentences/sixsentences
+gh attestation verify sixsentences_engine-0.2.0a4-py3-none-any.whl --repo SomnaiseResearch/sixsentences
+gh attestation verify sixsentences_engine-0.2.0a4.tar.gz --repo SomnaiseResearch/sixsentences
 ```
 
 Build both images from the tag, record their local digests, start a fresh local

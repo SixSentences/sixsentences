@@ -27,14 +27,14 @@
   &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Contribute</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/SixSentences/sixsentences/discussions">Discuss</a>
+  <a href="https://github.com/SomnaiseResearch/sixsentences/discussions">Discuss</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/SixSentences/sixsentences/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/SixSentences/sixsentences?include_prereleases&sort=semver&style=flat-square"></a>
-  <a href="https://github.com/SixSentences/sixsentences/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/SixSentences/sixsentences/ci.yml?branch=main&label=CI&style=flat-square"></a>
-  <a href="https://github.com/SixSentences/sixsentences/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/SixSentences/sixsentences/codeql.yml?branch=main&label=CodeQL&style=flat-square"></a>
-  <a href="https://github.com/SixSentences/sixsentences/actions/workflows/security.yml"><img alt="Security scan" src="https://img.shields.io/github/actions/workflow/status/SixSentences/sixsentences/security.yml?branch=main&label=security&style=flat-square"></a>
+  <a href="https://github.com/SomnaiseResearch/sixsentences/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/SomnaiseResearch/sixsentences?include_prereleases&sort=semver&style=flat-square"></a>
+  <a href="https://github.com/SomnaiseResearch/sixsentences/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/SomnaiseResearch/sixsentences/ci.yml?branch=main&label=CI&style=flat-square"></a>
+  <a href="https://github.com/SomnaiseResearch/sixsentences/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/SomnaiseResearch/sixsentences/codeql.yml?branch=main&label=CodeQL&style=flat-square"></a>
+  <a href="https://github.com/SomnaiseResearch/sixsentences/actions/workflows/security.yml"><img alt="Security scan" src="https://img.shields.io/github/actions/workflow/status/SomnaiseResearch/sixsentences/security.yml?branch=main&label=security&style=flat-square"></a>
   <a href="LICENSE"><img alt="Apache-2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-5C4EE5?style=flat-square"></a>
 </p>
 
@@ -79,7 +79,7 @@ loopback-only public origins; use the documented TLS mode and host firewalling
 before accepting real users or research data.
 
 ```console
-git clone --depth 1 https://github.com/SixSentences/sixsentences.git
+git clone --depth 1 https://github.com/SomnaiseResearch/sixsentences.git
 cd sixsentences
 make up
 ```
@@ -227,13 +227,13 @@ and maintainer responsibilities are described in
 [GOVERNANCE.md](GOVERNANCE.md).
 
 Starting out: the
-[`good first issue`](https://github.com/SixSentences/sixsentences/labels/good%20first%20issue)
+[`good first issue`](https://github.com/SomnaiseResearch/sixsentences/labels/good%20first%20issue)
 label collects work that is finishable without knowing the rest of the system,
 and each of those issues names the files to change and how to check the result.
 Comment `/claim` on one to take it, so nobody builds the same thing twice.
 
 Report vulnerabilities through the repository's
-[private advisory form](https://github.com/SixSentences/sixsentences/security/advisories/new),
+[private advisory form](https://github.com/SomnaiseResearch/sixsentences/security/advisories/new),
 never through a public issue. See [SECURITY.md](SECURITY.md).
 
 ## License

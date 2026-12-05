@@ -77,7 +77,7 @@ export default function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a
-            href="https://github.com/SixSentences/sixsentences/issues"
+            href="https://github.com/SomnaiseResearch/sixsentences/issues"
             target="_blank"
             rel="noopener noreferrer"
           >

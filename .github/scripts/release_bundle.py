@@ -22,7 +22,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-REPOSITORY = "SixSentences/sixsentences"
+REPOSITORY = "SomnaiseResearch/sixsentences"
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
 PREVIEW = "sixsentences-overview.gif"
