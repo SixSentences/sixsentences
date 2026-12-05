@@ -146,6 +146,7 @@ from sixsentences_server.llm.base import (
     LLMUsage,
     TaskType,
 )
+from sixsentences_server.llm.models import ai_unavailable_message
 from sixsentences_server.llm.pool import LLMPool
 from sixsentences_server.llm.providers import ProviderError
 from sixsentences_server.ranking.scorer import (
@@ -7608,7 +7609,7 @@ def answer_question(
         check_capability(org, Capability.DEEP_REVIEW)
     response_language = infer_response_language(question, response_language)
     if not pool.has_strong():
-        raise ChatError("The AI assistant is not available right now. Please try again shortly.")
+        raise ChatError(ai_unavailable_message())
 
     if selection is None and _CONTEXTUAL_SELECTION_FOLLOWUP.search(question):
         selection = _latest_marked_selection(session, run.id)

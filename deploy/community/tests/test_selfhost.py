@@ -386,6 +386,19 @@ class SelfHostDeploymentTests(unittest.TestCase):
         self.assertIn("auth create-owner", source)
         self.assertNotIn("--password", source)
 
+    def test_quickstart_offers_the_gemini_key_without_exposing_it(self) -> None:
+        source = (COMMUNITY / "quickstart.sh").read_text(encoding="utf-8")
+        offer = source.split("offer_gemini_key() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('read -r -s -p "Gemini API key', offer)
+        self.assertIn('[[ -t 0 ]] || return 0', offer)
+        self.assertIn('SIX_DEPLOYMENT_MODE)" == "local"', offer)
+        self.assertIn("Send research content to Gemini", offer)
+        self.assertIn('GEMINI_KEY="$gemini_key" awk', offer)
+        self.assertIn('ENVIRON["GEMINI_KEY"]', offer)
+        self.assertNotIn("echo \"$gemini_key", offer)
+        self.assertNotIn("-v key=\"$gemini_key", offer)
+        self.assertLess(source.index("offer_gemini_key\n"), source.index('step "Preflight"'))
+
     def test_quickstart_never_overwrites_an_existing_environment_file(self) -> None:
         source = (COMMUNITY / "quickstart.sh").read_text(encoding="utf-8")
         self.assertIn("Reusing the existing environment file", source)

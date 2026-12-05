@@ -124,6 +124,8 @@ export interface ChatModelCatalog {
     web_search: boolean;
     pubmed: boolean;
   };
+  /** False when the deployment has no model route for workspace content yet. */
+  ai_available?: boolean;
   models: ChatModelOption[];
 }
 

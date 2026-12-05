@@ -113,6 +113,9 @@ type Options = {
 
 // nothing selected by default: a bare question gets a quick, cited answer;
 // picking the systematic mode (or any option) runs the full pipeline
+const AI_SETUP_GUIDE_URL =
+  "https://github.com/SomnaiseResearch/sixsentences/blob/main/deploy/community/README.md#ai-models";
+
 const DEFAULTS: Options = {
   screen: false,
   reviewMethod: "prisma",
@@ -324,6 +327,7 @@ export default function Composer({ autoFocus = true, seed = null }: ComposerProp
     if (autoFocus) textareaRef.current?.focus();
   }, [autoFocus]);
 
+  const aiMissing = modelCatalog?.ai_available === false;
   const webSearchAvailable = true;
   const pubmedAvailable =
     modelCatalog?.runtime_capabilities?.pubmed === true;
@@ -1510,6 +1514,24 @@ export default function Composer({ autoFocus = true, seed = null }: ComposerProp
         </Dialog>
       </div>
 
+      {aiMissing ? (
+        <p
+          role="status"
+          className="mt-4 text-center text-[0.8125rem] leading-relaxed text-foreground"
+        >
+          {isGerman
+            ? "Noch kein KI-Modell eingerichtet. Direkte Antworten brauchen einen Gemini-API-Schlüssel. "
+            : "No AI model is set up yet. Quick answers need a Gemini API key. "}
+          <a
+            href={AI_SETUP_GUIDE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-moss underline decoration-moss/35 underline-offset-4 transition hover:decoration-moss"
+          >
+            {isGerman ? "So geht's" : "How to set it up"}
+          </a>
+        </p>
+      ) : null}
       <p className="mt-4 text-center text-[0.8125rem] leading-relaxed text-muted-foreground">
         <span className="font-medium">{isGerman ? "KI-Assistent · " : "AI assistant · "}</span>
         {askMode ? (
