@@ -117,9 +117,6 @@ services:
 
   worker:
     image: ${SIX_API_IMAGE:-sixsentences-community-api:local}
-    build:
-      context: .
-      dockerfile: services/api/Dockerfile
     command: ["six-community-worker"]
     restart: unless-stopped
     init: true
@@ -162,9 +159,6 @@ services:
 
   migrate:
     image: ${SIX_API_IMAGE:-sixsentences-community-api:local}
-    build:
-      context: .
-      dockerfile: services/api/Dockerfile
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     read_only: true
@@ -231,9 +225,9 @@ services:
     environment:
       SIX_SITE_ADDRESS: ${SIX_SITE_ADDRESS:?set SIX_SITE_ADDRESS}
     ports:
-      - "${SIX_HTTP_PORT:-80}:80"
-      - "${SIX_HTTPS_PORT:-443}:443"
-      - "${SIX_HTTPS_PORT:-443}:443/udp"
+      - "${SIX_BIND_ADDRESS:-0.0.0.0}:${SIX_HTTP_PORT:-80}:80"
+      - "${SIX_BIND_ADDRESS:-0.0.0.0}:${SIX_HTTPS_PORT:-443}:443"
+      - "${SIX_BIND_ADDRESS:-0.0.0.0}:${SIX_HTTPS_PORT:-443}:443/udp"
     volumes:
       - ./deploy/community/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

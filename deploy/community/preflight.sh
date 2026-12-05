@@ -33,6 +33,14 @@ env_value() {
   awk -v key="$key" 'index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' "$ENV_FILE" | tr -d '\r'
 }
 
+optional_value() {
+  local key="$1"
+  local count
+  count="$(awk -v key="$key" 'index($0, key "=") == 1 { count += 1 } END { print count + 0 }' "$ENV_FILE")"
+  [[ "$count" == "0" || "$count" == "1" ]] || fail "$key must occur at most once"
+  awk -v key="$key" 'index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' "$ENV_FILE" | tr -d '\r'
+}
+
 required_value() {
   local key="$1"
   local value
@@ -51,6 +59,7 @@ POSTGRES_SECRET="$(required_value POSTGRES_PASSWORD)"
 CONNECTOR_SECRET="$(required_value SIX_CONNECTOR_ENCRYPTION_KEY)"
 ERASURE_SECRET="$(required_value SIX_ERASURE_LEDGER_HMAC_KEY)"
 BACKUP_DIR="$(required_value SIX_BACKUP_DIR)"
+BIND_ADDRESS="$(optional_value SIX_BIND_ADDRESS)"
 
 [[ "$POSTGRES_SECRET" =~ ^[0-9a-fA-F]{64}$ ]] \
   || fail "POSTGRES_PASSWORD must be a fresh 32-byte hex value"
@@ -63,6 +72,16 @@ BACKUP_DIR="$(required_value SIX_BACKUP_DIR)"
 case "$BACKUP_DIR/" in
   "$REPOSITORY_ROOT"/*) fail "SIX_BACKUP_DIR must be outside the checkout" ;;
 esac
+
+if [[ -n "$BIND_ADDRESS" ]]; then
+  [[ "$BIND_ADDRESS" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] \
+    || fail "SIX_BIND_ADDRESS must be an IPv4 address such as 127.0.0.1 or 0.0.0.0"
+fi
+for port_key in SIX_HTTP_PORT SIX_HTTPS_PORT; do
+  port_value="$(optional_value "$port_key")"
+  [[ -z "$port_value" || "$port_value" =~ ^[0-9]{1,5}$ ]] \
+    || fail "$port_key must be a port number; choose the interface with SIX_BIND_ADDRESS"
+done
 
 [[ "$PUBLIC_API_URL" == "$PUBLIC_ORIGIN/api" ]] \
   || fail "SIX_PUBLIC_API_URL must equal SIX_PUBLIC_ORIGIN plus /api"
@@ -86,6 +105,11 @@ case "$DEPLOYMENT_MODE" in
       || fail "local HTTP mode is limited to localhost or 127.0.0.1"
     [[ "$SITE_ADDRESS" == "$PUBLIC_ORIGIN" ]] \
       || fail "local SIX_SITE_ADDRESS and SIX_PUBLIC_ORIGIN must match"
+    if [[ -z "$BIND_ADDRESS" ]]; then
+      echo "Note: set SIX_BIND_ADDRESS=127.0.0.1 to keep this local workspace off the network."
+    elif [[ "$BIND_ADDRESS" != 127.* ]]; then
+      fail "local HTTP mode must listen on a loopback address (SIX_BIND_ADDRESS=127.0.0.1)"
+    fi
     ;;
   *) fail "SIX_DEPLOYMENT_MODE must be tls or local" ;;
 esac

@@ -50,6 +50,29 @@ class SelfHostDeploymentTests(unittest.TestCase):
         self.assertIn("egress:", worker_block)
         self.assertGreaterEqual(source.count("gw_priority: 1"), 3)
 
+    def test_shared_application_image_is_built_once(self) -> None:
+        source = COMPOSE.read_text(encoding="utf-8")
+        api = source.split("\n  api:\n", 1)[1].split("\n  worker:\n", 1)[0]
+        worker = source.split("\n  worker:\n", 1)[1].split("\n  migrate:\n", 1)[0]
+        migrate = source.split("\n  migrate:\n", 1)[1].split("\n  web:\n", 1)[0]
+        image = "image: ${SIX_API_IMAGE:-sixsentences-community-api:local}"
+        for block in (api, worker, migrate):
+            self.assertIn(image, block)
+        # Parallel builds of one tag fail with "image already exists" on current
+        # Compose releases, so only the api service carries the build section.
+        self.assertIn("dockerfile: services/api/Dockerfile", api)
+        self.assertNotIn("\n    build:", worker)
+        self.assertNotIn("\n    build:", migrate)
+
+    def test_proxy_listens_on_the_configured_bind_address(self) -> None:
+        source = COMPOSE.read_text(encoding="utf-8")
+        proxy = source.split("\n  proxy:\n", 1)[1]
+        ports = proxy.split("    ports:\n", 1)[1].split("    volumes:", 1)[0]
+        mappings = [line.strip() for line in ports.splitlines() if line.strip()]
+        self.assertEqual(len(mappings), 3)
+        for mapping in mappings:
+            self.assertTrue(mapping.startswith('- "${SIX_BIND_ADDRESS:-0.0.0.0}:'), mapping)
+
     def test_worker_starts_after_migration_without_waiting_for_api_readiness(self) -> None:
         source = COMPOSE.read_text(encoding="utf-8")
         worker = source.split("\n  worker:\n", 1)[1].split("\n  migrate:\n", 1)[0]
@@ -150,7 +173,41 @@ class SelfHostDeploymentTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(local.returncode, 0, local.stderr)
-            self.assertEqual(read_env(local_target)["SIX_ALLOW_INSECURE_LOCAL_HTTP"], "true")
+            local_values = read_env(local_target)
+            self.assertEqual(local_values["SIX_ALLOW_INSECURE_LOCAL_HTTP"], "true")
+            self.assertEqual(local_values["SIX_BIND_ADDRESS"], "127.0.0.1")
+            self.assertEqual(local_values["SIX_ENFORCE_LEGAL_ACCEPTANCE"], "false")
+            self.assertEqual(values["SIX_BIND_ADDRESS"], "0.0.0.0")
+            self.assertEqual(values["SIX_ENFORCE_LEGAL_ACCEPTANCE"], "true")
+
+    def test_preflight_keeps_a_local_workspace_on_loopback(self) -> None:
+        if shutil.which("docker") is None:
+            self.skipTest("docker is not installed")
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "local.env"
+            created = subprocess.run(
+                ["bash", str(COMMUNITY / "init-env.sh"), "--local", "--output", str(target)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(created.returncode, 0, created.stderr)
+            source = target.read_text(encoding="utf-8")
+            target.write_text(
+                source.replace("SIX_BIND_ADDRESS=127.0.0.1", "SIX_BIND_ADDRESS=0.0.0.0"),
+                encoding="utf-8",
+            )
+            target.chmod(0o600)
+            preflight = subprocess.run(
+                ["bash", str(COMMUNITY / "preflight.sh"), str(target)],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+            self.assertNotEqual(preflight.returncode, 0)
+            self.assertIn("loopback", preflight.stderr)
 
     def test_web_http_exception_is_explicit_and_loopback_only(self) -> None:
         source = (ROOT / "apps" / "web" / "Dockerfile").read_text(encoding="utf-8")

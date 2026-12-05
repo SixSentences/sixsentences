@@ -207,8 +207,10 @@ def main() -> None:
         if not key.startswith(("SIX_", "POSTGRES_", "COMPOSE_"))
     }
     environment["COMPOSE_PROJECT_NAME"] = project
-    environment["SIX_HTTP_PORT"] = "127.0.0.1:80"
-    environment["SIX_HTTPS_PORT"] = "127.0.0.1:18443"
+    environment["SIX_BIND_ADDRESS"] = "127.0.0.1"
+    environment["SIX_ENFORCE_LEGAL_ACCEPTANCE"] = "true"
+    environment["SIX_HTTP_PORT"] = "80"
+    environment["SIX_HTTPS_PORT"] = "18443"
     environment["SIX_WEB_IMAGE"] = args.web_image
 
     def run(command: list[str], *, data: bytes | None = None) -> str:

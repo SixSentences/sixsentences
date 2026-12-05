@@ -35,7 +35,16 @@ equivalents for Python package metadata.
   "denied", so the upgrade rehearsal failed for every pull request. The digests are
   unchanged; CI, the release workflows, the baseline contract and the documentation
   now name the new path.
-
+- Make `make up` work on a fresh checkout. The api, worker and migrate services
+  each built the same `sixsentences-community-api:local` image, and current Compose
+  releases build them in parallel and fail with "image already exists". Only the api
+  service builds the image now; worker and migrate run the image it produced.
+- Keep a local workspace on this machine and let its single user in directly.
+  `init-env.sh --local` writes `SIX_BIND_ADDRESS=127.0.0.1`, which the proxy's
+  published ports now honor, and `SIX_ENFORCE_LEGAL_ACCEPTANCE=false`, because the
+  only person signing in is the operator. The preflight refuses a non-loopback bind
+  address in local mode. TLS deployments keep listening on every interface and keep
+  the acceptance gate; existing environment files behave as before.
 - Give the voice-relay tests ten seconds, named `HANG_GUARD_SECONDS`, to see the relay
   finish instead of one or two. The cancellation tests cancel the relay and then wait
   for its shielded cleanup, which on a runner at half speed took longer than the second
