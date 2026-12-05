@@ -1,7 +1,7 @@
 /**
  * The branded interview report PDF, rendered client-side with
  * @react-pdf/renderer in the same design language as the run report:
- * pine cover with the SixSentences_ wordmark in a built-in PDF serif, ivory
+ * pine cover with the SixSentences_ wordmark in Instrument Serif, ivory
  * interior pages, moss accents, mono details. Every quote shown was
  * verified verbatim against the stored transcript server-side; quotes
  * that could not be located are flagged, never presented as evidence.
@@ -33,6 +33,13 @@ const MUTED = "#5c6b66";
 const LINE = "#d8d2c4";
 const FLAG = "#a16207";
 
+Font.register({
+  family: "Display",
+  fonts: [
+    { src: "/fonts/InstrumentSerif-Regular.ttf", fontStyle: "normal" },
+    { src: "/fonts/InstrumentSerif-Italic.ttf", fontStyle: "italic" },
+  ],
+});
 Font.registerHyphenationCallback((word) => [word]);
 
 const styles = StyleSheet.create({
@@ -80,13 +87,13 @@ const styles = StyleSheet.create({
     color: MOSS_SOFT,
   },
   h2: {
-    fontFamily: "Times-Roman",
+    fontFamily: "Display",
     fontSize: 19,
     color: PINE,
     marginBottom: 6,
   },
   h3: {
-    fontFamily: "Times-Roman",
+    fontFamily: "Display",
     fontSize: 14,
     color: PINE,
     marginBottom: 3,
@@ -124,7 +131,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   quoteText: {
-    fontFamily: "Times-Italic",
+    fontFamily: "Display",
+    fontStyle: "italic",
     fontSize: 11.5,
     lineHeight: 1.4,
     color: INK,
@@ -199,7 +207,7 @@ function PageChrome({ interview }: { interview: Interview }) {
   return (
     <>
       <View style={styles.pageHeader} fixed>
-        <Text style={{ fontFamily: "Times-Roman", fontSize: 11, color: PINE }}>
+        <Text style={{ fontFamily: "Display", fontSize: 11, color: PINE }}>
           SixSentences_
         </Text>
         <Text style={{ fontFamily: "Courier", fontSize: 7, color: MUTED }}>
@@ -243,7 +251,7 @@ export function InterviewReportDoc({ interview }: { interview: Interview }) {
       {/* Cover */}
       <Page size="A4" style={styles.cover}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ fontFamily: "Times-Roman", fontSize: 20 }}>SixSentences_</Text>
+          <Text style={{ fontFamily: "Display", fontSize: 20 }}>SixSentences_</Text>
           <Text
             style={{
               fontFamily: "Courier",
@@ -271,7 +279,7 @@ export function InterviewReportDoc({ interview }: { interview: Interview }) {
           </Text>
           <Text
             style={{
-              fontFamily: "Times-Roman",
+              fontFamily: "Display",
               fontSize: 34,
               lineHeight: 1.15,
               color: IVORY,
@@ -281,7 +289,8 @@ export function InterviewReportDoc({ interview }: { interview: Interview }) {
           </Text>
           <Text
             style={{
-              fontFamily: "Times-Italic",
+              fontFamily: "Display",
+              fontStyle: "italic",
               fontSize: 13,
               color: "#c9c2b2",
               marginTop: 10,

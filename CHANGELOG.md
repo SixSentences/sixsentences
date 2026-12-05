@@ -8,6 +8,26 @@ equivalents for Python package metadata.
 
 ## [Unreleased]
 
+### Changed
+
+- Set the web client in the typefaces of the hosted SixSentences app: Geist Sans for
+  interface text, Geist Mono for code and labels, and Instrument Serif for display
+  headings, in place of the system fonts and Georgia. Both families are OFL-1.1 and
+  bundled at build time from the `geist` package and `public/fonts`, so `next build`
+  needs no network access. The `font-serif` utility, used by 28 dialog and survey
+  titles, now resolves to Instrument Serif as well.
+- Set the covers and headings of the run and interview PDF reports in Instrument Serif
+  instead of the built-in Times faces. The web image now ships `public/`, which the
+  reports load the font files from; before, the image copied only the server bundle
+  and static assets.
+- Rework the settings dialog after the hosted app's layout: a profile card with role,
+  language and sign-out; appearance cards; a workspace card with the member count and
+  the server's health; a guided two-factor setup with QR code and a recovery-code sheet
+  to copy or download; API key scope cards with creation, use and expiry dates; separate
+  Zotero and Citavi cards with one card per connected library; webhook event chips; and
+  a danger zone whose "delete all chats" is offered to owners only. The hosted billing,
+  plan and usage parts are not included.
+
 ### Fixed
 
 - Pull the released images from `ghcr.io/somnaiseresearch`, where they moved when the
@@ -61,6 +81,18 @@ equivalents for Python package metadata.
 - Preserve library search results matched by the server against authors, DOI,
   abstracts and grouped source metadata, while retaining collection filters
   and sorting in the web client.
+- Accept a recovery code when turning off two-factor authentication. The code field
+  kept digits only, so `XXXX-XXXX-XXXX-XXXX` recovery codes could not be entered.
+  Settings can now also replace the recovery codes.
+- Offer only the Member and Owner roles when adding a team member; the API always
+  rejected the Reviewer role the form offered.
+- Show revoked API keys as revoked instead of under "Active keys", where revoking them
+  again failed.
+- Give Citavi connections an import for new project exports and RIS, BibTeX and EndNote
+  downloads instead of a Sync button that the API always refused.
+- Close the confirmation after an integration is removed; it stayed open.
+- Show members that webhooks are owner-only instead of "No webhooks configured", which
+  hid the refused request.
 
 ### Security
 

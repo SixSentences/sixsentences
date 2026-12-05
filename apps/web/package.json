@@ -25,6 +25,7 @@
     "@uiw/react-codemirror": "^4.25.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "geist": "^1.9.2",
     "lucide-react": "^1.45.0",
     "motion": "^12.42.2",
     "next": "16.4.5",

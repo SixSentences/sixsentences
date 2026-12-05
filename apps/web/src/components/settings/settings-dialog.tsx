@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  ArrowUpRight,
   Blocks,
   ChartNoAxesColumn,
+  Database,
   KeyRound,
   Scale,
   SlidersHorizontal,
@@ -12,12 +14,17 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import AccountSettings from "@/components/settings/account-settings";
+import AccountSettings, {
+  AccountDataSettings,
+  DangerZone,
+  PasswordSettings,
+} from "@/components/settings/account-settings";
 import ApiKeySettings from "@/components/settings/api-key-settings";
 import AssistantSettings from "@/components/settings/assistant-settings";
 import IntegrationSettings from "@/components/settings/integration-settings";
 import { SettingsSection } from "@/components/settings/settings-section";
 import TeamSettings from "@/components/settings/team-settings";
+import TwoFactorSettings from "@/components/settings/two-factor-settings";
 import WebhookSettings from "@/components/settings/webhook-settings";
 import {
   Dialog,
@@ -41,15 +48,34 @@ export type SettingsTab =
 
 /** Account and security controls stay reachable during a legal reacceptance. */
 export function AccountRightsControls() {
-  return <AccountSettings />;
+  const { me } = useAuth();
+  const isGerman = me?.language === "de";
+  return (
+    <section
+      className="space-y-4 rounded-2xl border border-border p-4 sm:p-6"
+      aria-label={isGerman ? "Konto und Sicherheit" : "Account and security"}
+    >
+      <p className="text-sm text-muted-foreground">
+        {isGerman
+          ? "Diese Funktionen bleiben verfügbar, ohne dass du die aktualisierten Bedingungen annimmst. Für sensible Aktionen bestätigst du weiterhin deine Identität."
+          : "These controls remain available without accepting the updated terms. Sensitive actions still require identity confirmation."}
+      </p>
+      <AccountDataSettings isGerman={isGerman} />
+      <PasswordSettings isGerman={isGerman} />
+      <TwoFactorSettings />
+      <ApiKeySettings revocationOnly />
+      <DangerZone isGerman={isGerman} accountOnly />
+    </section>
+  );
 }
 
 function LegalSettings() {
   const { me } = useAuth();
   const isGerman = me?.language === "de";
+  const privacyUrl = publicLegalUrl("privacy");
   const documents = [
     {
-      href: publicLegalUrl("privacy"),
+      href: privacyUrl,
       title: isGerman ? "Datenschutzerklärung" : "Privacy policy",
       description: isGerman
         ? "Datenverarbeitung, Empfänger und Aufbewahrung."
@@ -85,14 +111,34 @@ function LegalSettings() {
               href={document.href}
               target="_blank"
               rel="noreferrer"
-              className="block py-2.5 first:pt-0 last:pb-0"
+              className="group flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
             >
-              <span className="block text-[0.8125rem] font-medium">{document.title}</span>
-              <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">{document.description}</span>
+              <span className="min-w-0">
+                <span className="block text-[0.8125rem] font-medium text-foreground">{document.title}</span>
+                <span className="mt-0.5 block text-[0.71875rem] leading-snug text-muted-foreground">{document.description}</span>
+              </span>
+              <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-moss" />
             </a>
           ))}
         </div>
       </SettingsSection>
+      {privacyUrl ? (
+        <SettingsSection title={isGerman ? "Deine Daten" : "Your data"} icon={<Database className="size-3.5" />}>
+          <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
+            {isGerman
+              ? "Unter Konto kannst du deine Kontodaten exportieren und dein Konto löschen. Die Datenschutzerklärung dieser Instanz erklärt Empfänger, Zwecke und Aufbewahrungsfristen."
+              : "You can export your account data and delete your account under Account. The privacy policy of this deployment explains recipients, purposes and retention periods."}
+          </p>
+          <a
+            href={privacyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex items-center gap-1 text-[0.71875rem] font-medium text-moss hover:underline"
+          >
+            {isGerman ? "Datenschutzerklärung lesen" : "Read the privacy policy"} <ArrowUpRight className="size-3" />
+          </a>
+        </SettingsSection>
+      ) : null}
       <SettingsSection title={isGerman ? "Produktanalyse" : "Product analytics"} icon={<ChartNoAxesColumn className="size-3.5" />}>
         <p className="text-[0.75rem] leading-relaxed text-muted-foreground">
           {isGerman
@@ -162,13 +208,13 @@ export default function SettingsDialog({
                 onClick={() => onTabChange(item.value)}
                 aria-current={tab === item.value ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] transition-colors",
+                  "flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] transition-colors",
                   tab === item.value
                     ? "bg-card font-medium text-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
                 )}
               >
-                <span className={tab === item.value ? "text-moss" : "text-muted-foreground/70"}>{item.icon}</span>
+                <span className={cn("shrink-0", tab === item.value ? "text-moss" : "text-muted-foreground/70")}>{item.icon}</span>
                 {item.label}
               </button>
             ))}
@@ -184,8 +230,8 @@ export default function SettingsDialog({
                   onClick={() => onTabChange(item.value)}
                   aria-current={tab === item.value ? "page" : undefined}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.75rem]",
-                    tab === item.value ? "bg-secondary font-medium" : "text-muted-foreground",
+                    "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.75rem] transition-colors",
+                    tab === item.value ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {item.icon}

@@ -154,6 +154,10 @@ export function useModels() {
   return useQuery({ queryKey: ["models"], queryFn: api.models, staleTime: 60_000 });
 }
 
+export function useHealth() {
+  return useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
+}
+
 export function useApiKeys(enabled = true) {
   return useQuery({ queryKey: ["api-keys"], queryFn: api.listApiKeys, enabled, retry: false });
 }

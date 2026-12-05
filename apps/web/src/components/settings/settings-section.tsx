@@ -6,26 +6,51 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export function roleLabel(role: string, isGerman: boolean) {
+  if (role === "owner") return isGerman ? "Inhaber" : "Owner";
+  if (role === "member") return isGerman ? "Mitglied" : "Member";
+  return role;
+}
+
 export function SettingsSection({
   title,
   description,
   icon,
+  action,
+  tone = "default",
   children,
   className,
 }: {
   title: string;
   description?: string;
   icon?: React.ReactNode;
+  action?: React.ReactNode;
+  tone?: "default" | "danger";
   children: React.ReactNode;
   className?: string;
 }) {
+  const danger = tone === "danger";
   return (
-    <section className={cn("rounded-xl border border-border p-4", className)}>
+    <section
+      className={cn(
+        "rounded-xl border p-4",
+        danger ? "border-destructive/30" : "border-border",
+        className,
+      )}
+    >
       <div className="mb-3">
-        <h3 className="flex items-center gap-2 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-muted-foreground">
-          {icon}
-          {title}
-        </h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <h3
+            className={cn(
+              "flex min-w-0 items-center gap-2 font-mono text-[0.625rem] uppercase tracking-[0.18em]",
+              danger ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {icon}
+            {title}
+          </h3>
+          {action}
+        </div>
         {description ? (
           <p className="mt-1 text-[0.75rem] leading-relaxed text-muted-foreground">
             {description}

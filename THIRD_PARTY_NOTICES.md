@@ -83,6 +83,22 @@ Portions of `apps/web/src/components/ui` were generated from or adapted from
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+### Fonts
+
+The web client bundles two font families licensed under the SIL Open Font
+License, Version 1.1 (OFL-1.1). `next build` copies both into the build output,
+and the web image also serves Instrument Serif from `public/fonts` to the
+client-side PDF reports.
+
+| Font | Source | Copyright |
+| --- | --- | --- |
+| Geist Sans and Geist Mono | the [`geist`](https://github.com/vercel/geist-font) npm package recorded in `apps/web/package-lock.json`; its `LICENSE.txt` holds the license text | Copyright (c) 2023 Vercel, in collaboration with basement.studio |
+| Instrument Serif, regular and italic | `apps/web/public/fonts/InstrumentSerif-Regular.ttf` and `InstrumentSerif-Italic.ttf`, byte-identical to [`ofl/instrumentserif`](https://github.com/google/fonts/tree/main/ofl/instrumentserif) in google/fonts; the license text is `apps/web/public/fonts/OFL.txt` | Copyright 2022 The Instrument Serif Project Authors |
+
+The OFL allows the fonts to be bundled and redistributed with software as long
+as each copy keeps the copyright notice and the license, and it does not allow
+selling the fonts by themselves.
+
 ### Optional native and build packages
 
 The npm lockfile for this release records:
@@ -159,6 +175,7 @@ retrieval date and dataset revision used for research outputs.
 
 The repository does not include the marketing site, SaaS backend, production
 data, provider credentials, historical application ZIPs, signed companion
-binaries, prebuilt browser-store packages, or proprietary corpora. Lottie animations
-and locally bundled font files whose exact redistribution provenance was not
-established for this release were excluded rather than relicensed.
+binaries, prebuilt browser-store packages, or proprietary corpora. Lottie
+animations whose exact redistribution provenance was not established were
+excluded rather than relicensed. The bundled fonts, whose provenance is
+established, are listed under Web client.
