@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session
 import sixsentences_server.core.db as dbmod
 import sixsentences_server.jobs as jobs
 from sixsentences_server.config import get_settings
-from sixsentences_server.core.db import BackgroundJobRow, Org, Project
+from sixsentences_server.core.auth import SetupAlreadyCompletedError, complete_first_run_setup
+from sixsentences_server.core.db import BackgroundJobRow, Org, Project, User
 
 
 def _postgres_target_url() -> str:
@@ -186,6 +187,36 @@ def test_postgres_migrations_and_skip_locked_claims(
         for worker, row in claims:
             assert row.lease_token is not None
             assert worker._complete(row.id, row.lease_token)
+
+        # Two browsers finishing first-run setup at once must create one owner.
+        barrier = threading.Barrier(2)
+        outcomes: list[str] = []
+
+        def setup(index: int) -> None:
+            barrier.wait(timeout=5)
+            try:
+                with dbmod.db_session() as session:
+                    complete_first_run_setup(
+                        session,
+                        f"owner{index}@example.org",
+                        "StrongPass123!",
+                        f"Setup race {index}",
+                    )
+                outcome = "created"
+            except SetupAlreadyCompletedError:
+                outcome = "refused"
+            with lock:
+                outcomes.append(outcome)
+
+        racers = [threading.Thread(target=setup, args=(index,)) for index in range(2)]
+        for racer in racers:
+            racer.start()
+        for racer in racers:
+            racer.join(timeout=10)
+            assert not racer.is_alive()
+        assert sorted(outcomes) == ["created", "refused"]
+        with dbmod.db_session() as session:
+            assert len(session.scalars(select(User)).all()) == 1
     finally:
         if dbmod._engine is not None:
             dbmod._engine.dispose()

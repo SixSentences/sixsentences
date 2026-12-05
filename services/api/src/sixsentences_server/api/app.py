@@ -172,11 +172,13 @@ from sixsentences_server.core.auth import (
     GoogleAccountLinkRequired,
     MFAError,
     MFARequired,
+    SetupAlreadyCompletedError,
     add_member,
     api_key_scope_for,
     authenticate,
     authenticate_google,
     change_password,
+    complete_first_run_setup,
     consume_stream_ticket,
     create_api_key,
     create_capture_code,
@@ -190,6 +192,7 @@ from sixsentences_server.core.auth import (
     exchange_capture_code,
     exchange_companion_code,
     hash_password,
+    needs_first_run_setup,
     normalize_api_scopes,
     provision_owner,
     public_api_route_scopes,
@@ -4204,6 +4207,13 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=200)
 
 
+class FirstRunSetupRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    password: str = Field(min_length=SIGNUP_PASSWORD_MIN_LENGTH, max_length=200)
+    name: str = Field(min_length=1, max_length=80)
+    org_name: str = Field(default="", max_length=200)
+
+
 class GoogleAuthRequest(BaseModel):
     credential: str = Field(min_length=100, max_length=8192)
     intent: str = Field(pattern="^(login|signup)$")
@@ -7981,6 +7991,54 @@ def create_app() -> FastAPI:
                 "Too many attempts. Please wait and try again.",
                 headers={"Retry-After": retry_after},
             )
+
+    @app.get("/auth/signup-status")
+    def signup_status(response: Response) -> dict[str, bool]:
+        """Tell the sign-in page whether public registration is open."""
+        response.headers["Cache-Control"] = "no-store"
+        return {"enabled": get_settings().self_signup}
+
+    @app.get("/auth/setup")
+    def first_run_setup_status(response: Response) -> dict[str, bool]:
+        """Report whether this deployment still needs its first account."""
+        response.headers["Cache-Control"] = "no-store"
+        with db_session() as session:
+            required = needs_first_run_setup(session)
+        return {
+            "required": required,
+            "available": required and get_settings().deployment_mode == "local",
+        }
+
+    @app.post("/auth/setup", status_code=201)
+    def complete_setup(body: FirstRunSetupRequest, request: Request) -> dict[str, Any]:
+        """Create the first owner of a local workspace and sign it in."""
+        _throttle(_signup_limiter, request)
+        if get_settings().deployment_mode != "local":
+            raise HTTPException(
+                403,
+                "Browser setup is only available for local workspaces. Create the first "
+                "owner on the server with 'six-community auth create-owner'.",
+            )
+        try:
+            validate_signup_password(body.password, email=body.email, first_name=body.name)
+        except AuthError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        with db_session() as session:
+            try:
+                user, token = complete_first_run_setup(
+                    session, body.email, body.password, body.org_name, body.name
+                )
+            except SetupAlreadyCompletedError as exc:
+                raise HTTPException(
+                    409, "This workspace is already set up. Sign in instead."
+                ) from exc
+            except AuthError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            return {
+                "token": token,
+                "user": {"id": user.id, "email": user.email, "role": user.role},
+                "org_id": user.org_id,
+            }
 
     @app.post("/auth/register", status_code=201)
     def register_account(

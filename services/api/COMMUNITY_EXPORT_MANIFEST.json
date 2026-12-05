@@ -91,10 +91,10 @@
       "sha256": "c5db33c93c2659fe8d466c488bce25b1e0c8151ba8429885fe84ba5b379f571a"
     },
     {
-      "bytes": 4581,
+      "bytes": 4346,
       "mode": "0644",
       "path": "contracts/community-parity.json",
-      "sha256": "c49c17f333e638e9b8ff95be21b9e57dccb6adb2c54c30286c71b47136d7b8bb"
+      "sha256": "fff611fd13a6c2022265b64f2c2fc85f0647db536f06e3a9efe76d5d6fcdcc21"
     },
     {
       "bytes": 4281,
@@ -130,7 +130,7 @@
       "bytes": 13605,
       "mode": "0644",
       "path": "scripts/audit_community_export.py",
-      "sha256": "e75f431ac6a675231bcd0d7410c04b3123ff55e4cffefde74251b7559e46e2fb"
+      "sha256": "80a08cfb5c30b09c7455fa41efcd5f85f329ba04fcf74fa526c7d633e455865c"
     },
     {
       "bytes": 9906,
@@ -295,10 +295,10 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "bytes": 1525546,
+      "bytes": 1528120,
       "mode": "0644",
       "path": "src/sixsentences_server/api/app.py",
-      "sha256": "8976b5af8ae8c35dad1dff4e2116e9179ecc45084b18e8fb039eb6ae49d7dbcd"
+      "sha256": "698d7b6299ea124b9e45653a48ee6d07d365badc2c68690c78412f028b5ea8e6"
     },
     {
       "bytes": 18781,
@@ -343,10 +343,10 @@
       "sha256": "0d594c3f2710411668542049f11522782f2d8f79ed5572854731f2cd6d9d0e53"
     },
     {
-      "bytes": 15710,
+      "bytes": 15913,
       "mode": "0644",
       "path": "src/sixsentences_server/config.py",
-      "sha256": "3be2a9504d535f2c8e63b489b2b75c3d70d5bdc8794c9e472c6f71197ac1c956"
+      "sha256": "d02814288a9b629efb2e1d97e376b104f9df991d053a6c74868f90d7f6a5d525"
     },
     {
       "bytes": 0,
@@ -415,10 +415,10 @@
       "sha256": "66bd77d670772397795bce3e08f17a249dbee5f3ed199a8c5a28db731167fa4c"
     },
     {
-      "bytes": 42471,
+      "bytes": 43543,
       "mode": "0644",
       "path": "src/sixsentences_server/core/auth.py",
-      "sha256": "db5d135aee79c5b1a86b485c871fc1247a334472187ff8c6b01f094a91cb0ead"
+      "sha256": "547b9ca1636688e89d37e306274a1e5a8e6ffb00a68c4cf11c8e4f3992fed177"
     },
     {
       "bytes": 2141,
@@ -1651,10 +1651,10 @@
       "sha256": "0a3fb3be9727467f3e85e794a0a81aa665492affee948b5740c6f407ee0e7ff3"
     },
     {
-      "bytes": 5085,
+      "bytes": 5163,
       "mode": "0644",
       "path": "tests/test_community_contract_parity.py",
-      "sha256": "5e2d2e30780a80407e8ea27c1f4fe8f73d41ca7b5f602adab3966cdef7d1f51f"
+      "sha256": "98c510644db2b759166b58ec7d28d0d9a4b124979e68307f04e1fcf246bf04de"
     },
     {
       "bytes": 5462,
@@ -1829,6 +1829,12 @@
       "mode": "0644",
       "path": "tests/test_figure_attach_permissions.py",
       "sha256": "69eb6a7f98459f02473d1772e1bad84b4ef534ca3d0c3c6133da7240f556a0d0"
+    },
+    {
+      "bytes": 2935,
+      "mode": "0644",
+      "path": "tests/test_first_run_setup.py",
+      "sha256": "77254fbd1a70054afceaad508b3f46665e7005b36282fd7c52fb08c4d7c5d2d1"
     },
     {
       "bytes": 14619,
@@ -2059,10 +2065,10 @@
       "sha256": "20dfcc189dc8c4f1c9948edaa1cce7267c8c4ee4e43dfa13e03ad6274bcbd913"
     },
     {
-      "bytes": 7486,
+      "bytes": 8725,
       "mode": "0644",
       "path": "tests/test_postgres_runtime.py",
-      "sha256": "b32017e0027dcfcaf9d491ad856aeaaaf909c30ec1edb016bff7cdaa6b745a3d"
+      "sha256": "93ec22b1b958f1ed9f0ac7cd1ec095829eb9a73466c54d4572ad5c79c8246dce"
     },
     {
       "bytes": 13305,
