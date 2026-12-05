@@ -17,7 +17,7 @@ test("the complete source tree excludes hosted commercial and operator surfaces"
 
   assert.doesNotMatch(
     source,
-    /stripe|checkout|billing|subscription|price_eur|capacity_topup|feature_not_in_plan|upgrade_required|(?:app|api)\.sixsentences\.com/i,
+    /stripe|checkout|billing|subscription|price_eur|capacity_topup|feature_not_in_plan|upgrade_required|sixsentences\.com|"\/plans/i,
   );
   for (const path of [
     "src/app/(app)/admin/page.tsx",

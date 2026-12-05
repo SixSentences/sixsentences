@@ -1,7 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 
 import "./globals.css";
 import { Providers } from "./providers";
+
+// OFL-1.1 files from google/fonts (ofl/instrumentserif); public/fonts also
+// serves them to the client-side PDF reports. Local fonts default to an Arial
+// metric fallback, which would swap serif headings in from a sans face.
+const instrumentSerif = localFont({
+  src: [
+    { path: "../../public/fonts/InstrumentSerif-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../../public/fonts/InstrumentSerif-Italic.ttf", weight: "400", style: "italic" },
+  ],
+  variable: "--font-instrument-serif",
+  adjustFontFallback: "Times New Roman",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -60,7 +75,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className="antialiased"
+      className={`${GeistSans.variable} ${GeistMono.variable} ${instrumentSerif.variable} antialiased`}
     >
       <body className="font-sans">
         <Providers>{children}</Providers>

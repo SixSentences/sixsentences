@@ -2,7 +2,7 @@
  * The branded run report PDF, rendered client-side with @react-pdf/renderer.
  *
  * Design language mirrors the app: pine cover with the SixSentences_ wordmark
- * in a built-in PDF serif, ivory interior pages, moss accents, mono details.
+ * in Instrument Serif, ivory interior pages, moss accents, mono details.
  * Provider-stable citations in synthesized sections are rewritten to numbered
  * references that resolve in the included-studies list.
  *
@@ -37,6 +37,13 @@ const INK = "#1d2a26";
 const MUTED = "#5c6b66";
 const LINE = "#d8d2c4";
 
+Font.register({
+  family: "Display",
+  fonts: [
+    { src: "/fonts/InstrumentSerif-Regular.ttf", fontStyle: "normal" },
+    { src: "/fonts/InstrumentSerif-Italic.ttf", fontStyle: "italic" },
+  ],
+});
 // keep words whole: the default hyphenator breaks technical terms awkwardly
 Font.registerHyphenationCallback((word) => [word]);
 
@@ -88,13 +95,13 @@ const styles = StyleSheet.create({
     color: MOSS_SOFT,
   },
   h2: {
-    fontFamily: "Times-Roman",
+    fontFamily: "Display",
     fontSize: 19,
     color: PINE,
     marginBottom: 6,
   },
   h3: {
-    fontFamily: "Times-Roman",
+    fontFamily: "Display",
     fontSize: 14,
     color: PINE,
     marginBottom: 3,
@@ -201,7 +208,7 @@ function PageChrome({ report }: { report: RunReport }) {
   return (
     <>
       <View style={styles.pageHeader} fixed>
-        <Text style={{ fontFamily: "Times-Roman", fontSize: 11, color: PINE }}>
+        <Text style={{ fontFamily: "Display", fontSize: 11, color: PINE }}>
           SixSentences_
         </Text>
         <Text style={{ fontFamily: "Courier", fontSize: 7, color: MUTED }}>
@@ -267,7 +274,7 @@ export function ReportDoc({ report }: { report: RunReport }) {
       {/* Cover */}
       <Page size="A4" style={styles.cover}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ fontFamily: "Times-Roman", fontSize: 20 }}>SixSentences_</Text>
+          <Text style={{ fontFamily: "Display", fontSize: 20 }}>SixSentences_</Text>
           <Text
             style={{
               fontFamily: "Courier",
@@ -295,7 +302,7 @@ export function ReportDoc({ report }: { report: RunReport }) {
           </Text>
           <Text
             style={{
-              fontFamily: "Times-Roman",
+              fontFamily: "Display",
               fontSize: 34,
               lineHeight: 1.15,
               color: IVORY,
@@ -306,7 +313,8 @@ export function ReportDoc({ report }: { report: RunReport }) {
           {report.title !== report.question && (
             <Text
               style={{
-                fontFamily: "Times-Italic",
+                fontFamily: "Display",
+                fontStyle: "italic",
                 fontSize: 13,
                 color: "#c9c2b2",
                 marginTop: 10,

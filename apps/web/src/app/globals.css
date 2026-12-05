@@ -6,9 +6,10 @@
 
 @theme inline {
     --font-heading: var(--font-display);
-    --font-sans: var(--font-system-sans);
-    --font-mono: var(--font-system-mono);
-    --font-display: var(--font-system-display);
+    --font-sans: var(--font-geist-sans);
+    --font-mono: var(--font-geist-mono);
+    --font-display: var(--font-instrument-serif);
+    --font-serif: var(--font-instrument-serif);
     --color-ivory: var(--ivory);
     --color-pine: var(--pine);
     --color-moss: var(--moss);
@@ -57,9 +58,6 @@
 /* SixSentences_ palette: white and ivory in daylight, neutral charcoal
    surfaces at night, with moss reserved for brand accents and state. */
 :root {
-    --font-system-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-system-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    --font-system-display: ui-serif, Georgia, Cambria, "Times New Roman", serif;
     --ivory: #f4f1ea;
     --pine: #0c1d19;
     --moss: #33544c;
