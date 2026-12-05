@@ -404,7 +404,8 @@ def test_runtime_rehearsal_is_a_required_ci_and_release_step() -> None:
     driver = (ROOT / "deploy/community/rehearse.py").read_text()
     assert "uuid4().hex" in driver
     assert "Refusing to reuse an existing Compose project" in driver
-    assert '"127.0.0.1:80"' in driver
+    assert 'environment["SIX_BIND_ADDRESS"] = "127.0.0.1"' in driver
+    assert 'environment["SIX_ENFORCE_LEGAL_ACCEPTANCE"] = "true"' in driver
     assert "--env-file" in driver
     assert "restore.sh" in driver
     assert 'phase("verify")' in driver

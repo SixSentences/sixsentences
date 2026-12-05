@@ -63,9 +63,15 @@ if [[ "$MODE" == "tls" ]]; then
   fi
   SITE_ADDRESS="$DOMAIN"
   PUBLIC_ORIGIN="https://$DOMAIN"
+  BIND_ADDRESS="0.0.0.0"
+  ENFORCE_LEGAL_ACCEPTANCE="true"
 else
   SITE_ADDRESS="http://localhost"
   PUBLIC_ORIGIN="http://localhost"
+  # A local workspace is reachable only from this machine, and its one user is
+  # also its operator, so there is nobody to present the operator's terms to.
+  BIND_ADDRESS="127.0.0.1"
+  ENFORCE_LEGAL_ACCEPTANCE="false"
 fi
 
 if [[ -e "$OUTPUT" || -L "$OUTPUT" ]]; then
@@ -101,6 +107,7 @@ ERASURE_SECRET="$(openssl rand -hex 32)"
   printf 'SIX_PUBLIC_ORIGIN=%s\n' "$PUBLIC_ORIGIN"
   printf 'SIX_PUBLIC_API_URL=%s/api\n' "$PUBLIC_ORIGIN"
   printf 'SIX_LEGAL_BASE_URL=%s/legal\n' "$PUBLIC_ORIGIN"
+  printf 'SIX_BIND_ADDRESS=%s\n' "$BIND_ADDRESS"
   printf '%s\n' 'SIX_HTTP_PORT=80' 'SIX_HTTPS_PORT=443'
   printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_SECRET"
   printf 'SIX_CONNECTOR_ENCRYPTION_KEY=%s\n' "$CONNECTOR_SECRET"
@@ -112,8 +119,9 @@ ERASURE_SECRET="$(openssl rand -hex 32)"
     'SIX_GOOGLE_OAUTH_CLIENT_ID=' \
     'SIX_BROWSER_CAPTURE_REDIRECT_URIS=' \
     'SIX_SELF_SIGNUP=false' \
-    'SIX_REQUIRE_EMAIL_VERIFICATION=true' \
-    'SIX_ENFORCE_LEGAL_ACCEPTANCE=true' \
+    'SIX_REQUIRE_EMAIL_VERIFICATION=true'
+  printf 'SIX_ENFORCE_LEGAL_ACCEPTANCE=%s\n' "$ENFORCE_LEGAL_ACCEPTANCE"
+  printf '%s\n' \
     'SIX_SMTP_HOST=' \
     'SIX_SMTP_PORT=587' \
     'SIX_SMTP_USERNAME=' \

@@ -149,6 +149,12 @@ Dockerfile accepts that exception only for `localhost` and `127.0.0.1`; every
 other non-HTTPS origin still fails the image build. TLS deployments must keep
 the opt-in disabled.
 
+A local workspace also listens on `SIX_BIND_ADDRESS=127.0.0.1`, so the proxy is
+reachable from this machine only, and the preflight refuses any other address
+in local mode. Because its single user is also its operator, local mode sets
+`SIX_ENFORCE_LEGAL_ACCEPTANCE=false`: there are no operator terms to accept.
+TLS mode listens on every interface and keeps the acceptance gate on.
+
 ## External services
 
 All external features are off when their credentials are empty.
