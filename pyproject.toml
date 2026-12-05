@@ -32,8 +32,8 @@ classifiers = [
 ]
 dependencies = [
     "duckdb==1.5.5",
-    "httpx==0.28.1",
-    "pydantic==2.13.5",
+    "httpx==0.29.0",
+    "pydantic==2.14.4",
 ]
 
 [project.scripts]
