@@ -78,7 +78,7 @@ def bundle_inputs(tmp_path: Path) -> dict[str, object]:
         f"{hashlib.sha256(preview.read_bytes()).hexdigest()}  {BUNDLE.PREVIEW}\n"
     )
     references = [
-        f"ghcr.io/sixsentences/community-{kind}@sha256:{letter * 64}"
+        f"ghcr.io/somnaiseresearch/community-{kind}@sha256:{letter * 64}"
         for kind, letter in (("api", "a"), ("web", "b"))
     ]
     (images / "IMAGE_DIGESTS").write_text("\n".join(references) + "\n")
@@ -106,7 +106,7 @@ def bundle_inputs(tmp_path: Path) -> dict[str, object]:
         }
         write_json(images / f"{kind}.provenance.json", {"linux/amd64": {"SLSA": provenance}})
     baseline = {
-        "original_api_reference": "ghcr.io/sixsentences/community-api@sha256:" + "e" * 64,
+        "original_api_reference": "ghcr.io/somnaiseresearch/community-api@sha256:" + "e" * 64,
         "target_database_revision": "synthetic_baseline",
         "legacy_corpus_fixture": {"mode": "synthetic_duckdb_build", "seed": 42, "records": 1},
     }

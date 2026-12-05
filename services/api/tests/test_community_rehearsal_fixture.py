@@ -238,7 +238,7 @@ def test_driver_restores_distinct_snapshots_with_matching_api_before_receipt(
     """Verify orchestration only; actual released-image compatibility needs Docker CI."""
     report = tmp_path / "rehearsal.json"
     old_image = (
-        "ghcr.io/sixsentences/community-api@sha256:"
+        "ghcr.io/somnaiseresearch/community-api@sha256:"
         "31b374cfb4b45c2cceb6a609d3b0ec8853ee47cd0a3d1588dfa48305bcb3498d"
     )
     new_image = "sixsentences-community-api:ci"
@@ -462,7 +462,7 @@ def test_unprivileged_root_probe_requires_permission_denial(
 def test_historical_bootstrap_changes_only_the_verified_boolean_default() -> None:
     """Bind the fix to the actual alpha.1 file hash, not just a matching filename."""
     old_image = (
-        "ghcr.io/sixsentences/community-api@sha256:"
+        "ghcr.io/somnaiseresearch/community-api@sha256:"
         "31b374cfb4b45c2cceb6a609d3b0ec8853ee47cd0a3d1588dfa48305bcb3498d"
     )
     evidence = DRIVER.baseline_bootstrap_evidence(old_image)

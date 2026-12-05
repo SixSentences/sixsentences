@@ -1693,10 +1693,10 @@
       "sha256": "350dec2b4b3a28258b5546f65cb98ced52a71f3d785231061a8e20dfa5fac181"
     },
     {
-      "bytes": 20547,
+      "bytes": 20555,
       "mode": "0644",
       "path": "tests/test_community_rehearsal_fixture.py",
-      "sha256": "3767cbe0519fe6549c76b6955dfcb847adf25ee840ccb05c9e0baf357a9457e5"
+      "sha256": "a8d5bdccac1ce16d57df103deec0a847b32b521d72a9fa5a54c6ad38eabff82f"
     },
     {
       "bytes": 613,
