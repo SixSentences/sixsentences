@@ -99,6 +99,6 @@ already exist; a queue replacement is not a prerequisite for the next release.
 - Any claim that software alone guarantees completeness, compliance, causality,
   or scientific validity.
 
-Track implementation through [GitHub issues](https://github.com/SixSentences/sixsentences/issues)
-and use [discussions](https://github.com/SixSentences/sixsentences/discussions)
+Track implementation through [GitHub issues](https://github.com/SomnaiseResearch/sixsentences/issues)
+and use [discussions](https://github.com/SomnaiseResearch/sixsentences/discussions)
 for ideas that are not yet ready to scope.

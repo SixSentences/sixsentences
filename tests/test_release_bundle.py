@@ -86,7 +86,7 @@ def bundle_inputs(tmp_path: Path) -> dict[str, object]:
         identity = {
             "org.opencontainers.image.revision": REVISION,
             "org.opencontainers.image.version": TAG,
-            "org.opencontainers.image.source": "https://github.com/SixSentences/sixsentences",
+            "org.opencontainers.image.source": "https://github.com/SomnaiseResearch/sixsentences",
         }
         write_json(images / f"{kind}.identity.json", identity)
         write_json(
@@ -102,7 +102,10 @@ def bundle_inputs(tmp_path: Path) -> dict[str, object]:
             f"label:{key}": value for key, value in identity.items()
         }
         provenance["runDetails"]["metadata"]["buildkit_metadata"] = {
-            "vcs": {"source": "https://github.com/SixSentences/sixsentences", "revision": REVISION}
+            "vcs": {
+                "source": "https://github.com/SomnaiseResearch/sixsentences",
+                "revision": REVISION,
+            }
         }
         write_json(images / f"{kind}.provenance.json", {"linux/amd64": {"SLSA": provenance}})
     baseline = {
@@ -508,7 +511,7 @@ def test_remote_orchestration_uses_bound_ids_fresh_directory_and_second_read(
             "api",
             "--hostname",
             "github.com",
-            "repos/SixSentences/sixsentences/releases/123",
+            "repos/SomnaiseResearch/sixsentences/releases/123",
         ]
         assert kwargs["timeout"] == 60
         reads.append(command)
@@ -561,7 +564,7 @@ def test_asset_body_is_size_bounded_without_following_metadata_urls(
             "github.com",
             "--header",
             "Accept: application/octet-stream",
-            "repos/SixSentences/sixsentences/releases/assets/321",
+            "repos/SomnaiseResearch/sixsentences/releases/assets/321",
         ]
         return real_popen(
             [sys.executable, "-c", f"import sys;sys.stdout.buffer.write({payload!r})"], **kwargs

@@ -1,7 +1,7 @@
 # Governance
 
 SixSentences is an open-source project stewarded through the
-[SixSentences GitHub organization](https://github.com/SixSentences). This file
+[SomnaiseResearch GitHub organization](https://github.com/SomnaiseResearch). This file
 governs the community source tree. The separately operated hosted service,
 marketing site, and commercial terms are not governed by this repository.
 

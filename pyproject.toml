@@ -41,10 +41,10 @@ sixsentences = "sixsentences.cli:main"
 
 [project.urls]
 Homepage = "https://sixsentences.com"
-Documentation = "https://github.com/SixSentences/sixsentences#readme"
-Issues = "https://github.com/SixSentences/sixsentences/issues"
-Repository = "https://github.com/SixSentences/sixsentences"
-Changelog = "https://github.com/SixSentences/sixsentences/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/SomnaiseResearch/sixsentences#readme"
+Issues = "https://github.com/SomnaiseResearch/sixsentences/issues"
+Repository = "https://github.com/SomnaiseResearch/sixsentences"
+Changelog = "https://github.com/SomnaiseResearch/sixsentences/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

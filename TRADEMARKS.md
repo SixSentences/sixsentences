@@ -56,4 +56,4 @@ copyright license for surrounding functional code. See [LICENSE](LICENSE),
 [NOTICE](NOTICE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Questions about a proposed use can be raised through the
-[SixSentences organization](https://github.com/SixSentences).
+[SomnaiseResearch organization](https://github.com/SomnaiseResearch).

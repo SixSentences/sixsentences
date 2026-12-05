@@ -58,6 +58,12 @@ equivalents for Python package metadata.
 
 ### Fixed
 
+- Verify releases against `SomnaiseResearch/sixsentences`. The release bundle check still
+  expected the image source and release repository of the old `SixSentences` organization,
+  while the workflows label and publish under the renamed one, so the next release would
+  have failed verification. Repository, badge, citation, package, governance and issue links
+  point at the renamed organization as well, so they no longer depend on GitHub's redirect
+  from a name that someone else could register.
 - Pull the released images from `ghcr.io/somnaiseresearch`, where they moved when the
   GitHub organization was renamed. The old `ghcr.io/sixsentences` path now answers
   "denied", so the upgrade rehearsal failed for every pull request. The digests are

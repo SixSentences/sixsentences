@@ -11,7 +11,7 @@ const menu = readFileSync(
 test("open-source feedback navigation uses the canonical GitHub Issues page", () => {
   assert.match(
     menu,
-    /href="https:\/\/github\.com\/SixSentences\/sixsentences\/issues"/,
+    /href="https:\/\/github\.com\/SomnaiseResearch\/sixsentences\/issues"/,
   );
   assert.match(menu, /target="_blank"/);
   assert.match(menu, /rel="noopener noreferrer"/);
