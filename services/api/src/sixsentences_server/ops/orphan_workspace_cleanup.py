@@ -82,7 +82,7 @@ def _write_cleanup_checkpoint(
 
 
 def _read_cleanup_checkpoint(path: Path) -> OrphanWorkspacePurge:
-    from sixsentences_server.api.app import _WorkspaceErasureArtifacts  # noqa: PLC0415
+    from sixsentences_server.api.platform.privacy import _WorkspaceErasureArtifacts  # noqa: PLC0415
 
     payload = json.loads(path.read_text(encoding="utf-8"))
     if (
@@ -154,7 +154,7 @@ def purge_orphan_workspaces(
     legitimate account assignment.
     """
 
-    from sixsentences_server.api.app import _purge_workspace_database  # noqa: PLC0415
+    from sixsentences_server.api.platform.privacy import _purge_workspace_database  # noqa: PLC0415
 
     requested = tuple(sorted(set(org_ids)))
     if not requested:
@@ -199,7 +199,9 @@ def purge_orphan_workspaces(
 def cleanup_purged_artifacts(result: OrphanWorkspacePurge, settings: Settings) -> None:
     """Remove workspace files only after the database transaction commits."""
 
-    from sixsentences_server.api.app import _cleanup_workspace_erasure_artifacts  # noqa: PLC0415
+    from sixsentences_server.api.platform.privacy import (
+        _cleanup_workspace_erasure_artifacts,  # noqa: PLC0415
+    )
 
     for artifacts in result.artifacts:
         _cleanup_workspace_erasure_artifacts(artifacts, settings)

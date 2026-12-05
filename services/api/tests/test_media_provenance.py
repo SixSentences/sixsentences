@@ -11,7 +11,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from sixsentences_server.api.app import _interview_audio_path, _public_report_payload, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.review.exports import _public_report_payload
+from sixsentences_server.api.studies.helpers import _interview_audio_path
 from sixsentences_server.core.db import InterviewRow, db_session
 from sixsentences_server.core.media_provenance import (
     audio_provenance_sidecar,

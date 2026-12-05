@@ -49,6 +49,30 @@ up the PostgreSQL database, `/data`, `/privacy`, and the encrypted runtime secre
 copy as distinct recovery inputs. After any data restore, the newest independently
 held erasure ledger must be verified and replayed before API traffic resumes.
 
+## Layout
+
+The HTTP layer lives in `src/sixsentences_server/api/`, one package per service:
+
+| Package | Serves |
+| --- | --- |
+| `identity` | sign-in, registration, setup, 2FA, API keys, members, webhooks, projects, device pairing |
+| `library` | documents, annotations, translations, enrichments, citations, shares, web sources, imports, reference connectors, Browser Capture content |
+| `review` | systematic review runs, protocols, screening, extraction, evidence, exports, living reviews, public run shares |
+| `assistant` | run chat, agent turns, Companion paper chats, the model catalog, MCP |
+| `writing` | manuscripts, templates, sources, chat and edits, compile, collaboration, public review links, knowledge pages |
+| `datahub` | datasets, figures, analyses, repository connections and analyses |
+| `studies` | surveys, interviews, voice studies, Live Companion, participant routes |
+| `platform` | health, usage estimates, the public API contract, account export and erasure |
+
+Each route module exposes `build_router(ctx)`; a package's `ROUTERS` and
+`INSTALLERS` list what it serves. `api/services.py` assembles one service or all
+of them, and `api/app.py` is the all-in-one application. Helpers that more than one
+service uses are in `api/shared/`, grouped by topic. Background tasks live in each
+service's `jobs.py` and are registered by name in `sixsentences_server/jobs.py`.
+
+Tests that replace a dependency of the API layer use `patch_api` from
+`tests/api_seams.py`, which patches the name in every API module that holds it.
+
 ## Development
 
 Use Python 3.12 and install `requirements-dev.lock` in an isolated environment.

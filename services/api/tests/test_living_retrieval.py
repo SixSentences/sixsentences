@@ -3,11 +3,11 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-import sixsentences_server.api.app as app_module
 from sixsentences_server.api.app import create_app
 from sixsentences_server.config import get_settings
 from sixsentences_server.core.db import (
@@ -50,7 +50,7 @@ def _stub_run_queue(
         scheduled.append((task, args, kwargs))
         return 1
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     return scheduled
 
 
@@ -210,13 +210,13 @@ def test_living_refresh_is_single_flight_and_advances_only_after_completion(
         assert "last_refresh_run" not in monitor
         child.status = "completed"
         child.finished_at = datetime.now(UTC)
-        app_module._record_living_refresh_completion(session, child)
+        api_attr("_record_living_refresh_completion")(session, child)
 
     with db_session() as session:
         baseline = session.scalar(select(Run).where(Run.public_id == baseline_public_id))
         child = session.scalar(select(Run).where(Run.public_id == first.json()["public_id"]))
         assert baseline is not None and child is not None
-        app_module._record_living_refresh_completion(session, child)
+        api_attr("_record_living_refresh_completion")(session, child)
         monitor = baseline.config["living_monitor"]
         assert "active_refresh_run" not in monitor
         assert monitor["last_refresh_run"] == first.json()["public_id"]
@@ -238,7 +238,7 @@ def test_living_refresh_is_single_flight_and_advances_only_after_completion(
         )
         session.add(delayed_child)
         session.flush()
-        app_module._record_living_refresh_completion(session, delayed_child)
+        api_attr("_record_living_refresh_completion")(session, delayed_child)
         assert baseline.config["living_monitor"]["last_checked_at"] == previous_checked
         assert baseline.config["living_monitor"]["last_refresh_run"] == first.json()["public_id"]
 

@@ -7,14 +7,15 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
 from sqlalchemy.exc import IntegrityError
 
-import sixsentences_server.api.app as appmod
 import sixsentences_server.interviews.live as livemod
 import sixsentences_server.jobs as jobs
-from sixsentences_server.api.app import _privacy_export_tables, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.auth import add_member, authenticate, create_api_key
 from sixsentences_server.core.db import (
@@ -503,8 +504,10 @@ def test_brainstorm_complete_is_private_durable_idempotent_and_accounted(
     session_state = client.get(f"/interviews/live/sessions/{created['id']}").json()
     cutoff = int(session_state["last_segment_sequence"])
     assert cutoff > int(first["last_event_sequence"])
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -759,8 +762,10 @@ def test_complete_and_explicit_post_share_pending_receipt_then_allow_restructure
     cutoff = int(appended["last_event_sequence"])
     monkeypatch.setenv("SIX_JOBS_BACKEND", "database")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -973,8 +978,10 @@ def test_malformed_brainstorm_is_safe_and_new_request_can_retry(
         start_ms=0,
     )
     cutoff = int(appended["last_event_sequence"])
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(livemod, "_structure_brainstorm", lambda *_args, **_kwargs: None)
     failed_request = {
@@ -1111,8 +1118,10 @@ def test_project_brainstorm_document_is_grounded_revisioned_private_and_idempote
 ) -> None:
     client, _token = _client(settings)
     project_id = client.post("/projects", json={"name": "Presentation"}).json()["id"]
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -1234,8 +1243,10 @@ def test_completed_brainstorm_filing_preserves_existing_document_and_fences_sour
 ) -> None:
     client, _token = _client(settings)
     project_id = client.post("/projects", json={"name": "Filed thoughts"}).json()["id"]
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -1339,8 +1350,10 @@ def test_project_brainstorm_bounds_and_active_job_unique_invariant(
 ) -> None:
     client, _token = _client(settings)
     project_id = client.post("/projects", json={"name": "Bounded"}).json()["id"]
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -1603,8 +1616,10 @@ def test_project_connections_reject_trivial_exact_substrings() -> None:
 def _synthesized_project(
     client: TestClient, monkeypatch: Any, *, suffix: str
 ) -> tuple[int, dict[str, Any], dict[str, Any], str]:
-    monkeypatch.setattr(
-        appmod, "_build_scoped_pool", lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None)
+    patch_api(
+        monkeypatch,
+        "_build_scoped_pool",
+        lambda *_args, **_kwargs: SimpleNamespace(cancel_check=None),
     )
     monkeypatch.setattr(
         livemod,
@@ -1838,8 +1853,8 @@ def test_session_delete_challenge_cleans_current_pending_and_historical_sources(
         ).json()["status"]
         == "failed"
     )
-    monkeypatch.setattr(
-        appmod, "_execute_project_brainstorm_synthesis_inline", lambda _synthesis_id: None
+    patch_api(
+        monkeypatch, "_execute_project_brainstorm_synthesis_inline", lambda _synthesis_id: None
     )
     pending = client.post(
         f"/interviews/live/brainstorm-projects/{project_id}/syntheses",

@@ -6,12 +6,12 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
 from sqlalchemy import select
 
-from sixsentences_server.api import app as api_app
 from sixsentences_server.api.app import create_app
 from sixsentences_server.config import get_settings
 from sixsentences_server.core import study_participation
@@ -428,7 +428,7 @@ def test_public_live_recording_requires_current_spoken_scope_approval(
         study_participation, "VOICE_DPIA_SCOPE_VERSION", "future-spoken-recording-policy"
     )
     monkeypatch.setattr(
-        "sixsentences_server.api.app.base64.b64decode",
+        "base64.b64decode",
         lambda *args, **kwargs: pytest.fail("stale-scope audio was decoded"),
     )
     refused = public.post(
@@ -488,9 +488,10 @@ def test_policy_bump_preserves_relay_transcript_without_new_analysis_egress(
     def record_job(_background, function, *_args, **_kwargs):
         queued.append(function.__name__)
 
-    monkeypatch.setattr("sixsentences_server.api.app.enqueue_job", record_job)
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(monkeypatch, "enqueue_job", record_job)
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda *_args, **_kwargs: pytest.fail("stale-scope transcript reached a provider"),
     )
     finalized = public.post(
@@ -528,7 +529,7 @@ def test_transcript_only_session_rejects_audio_before_decoding(
         json=_talk_start_body(public, invite["id"], mode="live"),
     ).json()
     monkeypatch.setattr(
-        "sixsentences_server.api.app.base64.b64decode",
+        "base64.b64decode",
         lambda *args, **kwargs: pytest.fail("unauthorized audio was decoded"),
     )
     refused = public.post(
@@ -707,7 +708,7 @@ def test_public_live_start_rolls_back_when_capacity_is_below_30_minutes(
         action.cost_limit_usd = 3.0
         return action
 
-    monkeypatch.setattr("sixsentences_server.api.app.begin_ai_action", begin_with_short_ceiling)
+    patch_api(monkeypatch, "begin_ai_action", begin_with_short_ceiling)
     monkeypatch.setattr(
         "sixsentences_server.voice.service.mint_gemini_token",
         lambda *args, **kwargs: pytest.fail("a short provider session was minted"),
@@ -794,7 +795,7 @@ def test_text_turn_rechecks_revocation_immediately_before_provider_egress(
         f"/public/talk/{invite['id']}/sessions",
         json=_talk_start_body(public, invite["id"], mode="text"),
     ).json()
-    render_context = api_app.render_conversation_context
+    render_context = api_attr("render_conversation_context")
 
     def revoke_between_claim_and_egress(*args, **kwargs):
         with db_session() as session:
@@ -803,9 +804,9 @@ def test_text_turn_rechecks_revocation_immediately_before_provider_egress(
             stored_invite.active = False
         return render_context(*args, **kwargs)
 
-    monkeypatch.setattr(api_app, "render_conversation_context", revoke_between_claim_and_egress)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "render_conversation_context", revoke_between_claim_and_egress)
+    patch_api(
+        monkeypatch,
         "_build_scoped_pool",
         lambda *args, **kwargs: pytest.fail("revoked text reached a provider"),
     )
@@ -843,8 +844,8 @@ def test_text_session_cannot_inherit_a_new_out_of_band_scope_approval(
         information["dpia_public_scope_token"] = "f" * 32
         study.participant_information = information
         assert study_participation.voice_study_participation_ready(study)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(
+        monkeypatch,
         "_build_scoped_pool",
         lambda *args, **kwargs: pytest.fail("old consent reached a provider"),
     )
@@ -901,7 +902,7 @@ def test_failed_text_provider_call_releases_its_turn_claim(
         f"/public/talk/{invite['id']}/sessions",
         json=_talk_start_body(public, invite["id"], mode="text"),
     ).json()
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: None)
+    patch_api(monkeypatch, "_build_pool", lambda settings: None)
     with caplog.at_level("WARNING"):
         failed = public.post(
             f"/public/talk/{invite['id']}/sessions/{started['id']}/messages",
@@ -933,7 +934,7 @@ def test_failed_text_provider_call_releases_its_turn_claim(
 
             return Result()
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     retried = public.post(
         f"/public/talk/{invite['id']}/sessions/{started['id']}/messages",
         json={"message": "Hallo", "history": []},

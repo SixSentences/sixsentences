@@ -18,7 +18,8 @@ from sixsentences_server.agent.ledger import (
     finish_agent_turn,
     reserve_agent_turn,
 )
-from sixsentences_server.api.app import _AGENT_TURN_CANCEL_EVENTS, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.shared.agent_turns import _AGENT_TURN_CANCEL_EVENTS
 from sixsentences_server.core.db import (
     AgentEventRow,
     AgentTurnRow,

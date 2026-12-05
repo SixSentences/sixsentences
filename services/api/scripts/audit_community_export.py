@@ -237,7 +237,10 @@ def verify_codeql_regressions(root: Path) -> None:
         encoding="utf-8"
     )
     mail = (root / "src/sixsentences_server/mail/service.py").read_text(encoding="utf-8")
-    app = (root / "src/sixsentences_server/api/app.py").read_text(encoding="utf-8")
+    app = "".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((root / "src/sixsentences_server/api").rglob("*.py"))
+    )
     if "_TOKEN_RE" in query_parser or "re.compile" in query_parser:
         raise RuntimeError("codeql:query-parser-regex")
     if "EMAIL_RE" in participation or "re.compile" in participation:

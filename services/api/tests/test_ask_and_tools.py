@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -1073,9 +1074,7 @@ def test_first_quick_answer_turn_prepares_a_native_visual_without_feature_jargon
             return '{"workspace_actions":[{"type":"create_visual","title":"Multimodal routing flow","prompt":"Show multimodal inputs, shared embeddings, retrieval and expert routing as a publication-ready scientific flow.","kind":"flow","aspect_ratio":"4:3","resolution":"2k","review_passes":1}]}'
         return "I prepared the complete scientific visual brief for confirmation."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="intent@example.org", org="Intent")
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -1117,9 +1116,7 @@ def test_first_quick_answer_workspace_control_is_deterministic_and_provider_free
             "Zotero is already connected. Use the citation card below this answer to finish setup."
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="initial-control@example.org", org="Initial control")
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -1208,8 +1205,9 @@ def test_ask_mode_returns_grounded_chat_answer(
 
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _handler_answering("Direct answer with evidence [W1]. A full search digs deeper.")
         ),
@@ -1267,8 +1265,9 @@ def test_ask_mode_preserves_and_verifies_pubmed_citations(
 
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _handler_answering("The trial reports an effect [pubmed:12345678].")
         ),
@@ -1316,8 +1315,9 @@ def test_ask_mode_keeps_answer_when_claim_verifier_is_unavailable(
 
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_handler_answering("Grounded answer [W1].")),
     )
     monkeypatch.setattr(
@@ -1415,9 +1415,7 @@ def test_ask_mode_opens_a_discovered_central_paper(
         }
         return (step, panel)
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search",
         lambda question, primary_query, **kwargs: (works, "openalex-live"),
@@ -1504,9 +1502,7 @@ def test_ask_mode_recovers_an_arxiv_pdf_when_index_metadata_is_stale(
     from sixsentences_server.config import get_settings
 
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search",
         lambda question, primary_query, **kwargs: ([stale], "corpus"),
@@ -1605,7 +1601,6 @@ def test_failed_quick_answer_can_retry_without_duplicate_question_charge(
 ) -> None:
     from sqlalchemy import func, select
 
-    import sixsentences_server.api.app as app_module
     from sixsentences_server.core.db import (
         CapacityReservationRow,
         ChatMessageRow,
@@ -1655,7 +1650,7 @@ def test_failed_quick_answer_can_retry_without_duplicate_question_charge(
         scheduled.append(args)
         return 81
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     response = client.post(f"/runs/{public_id}/retry")
     assert response.status_code == 202, response.text
     assert response.json()["status"] == "pending"
@@ -1881,8 +1876,9 @@ def test_quick_answer_searches_private_library_by_topic_without_public_retrieval
 
     from sixsentences_server.core.db import DocumentRow, User, WorkRow, db_session
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _handler_answering("In deiner Library passt dieses Paper: [W990001].")
         ),
@@ -2009,9 +2005,7 @@ def test_library_delete_resolves_internally_and_requires_confirmation(
             return '{"action":"tool","tool":"search_library","query":"Attention Is All You Need","reason":"find the target"}'
         return "I found the exact Library paper and prepared the safe confirmation."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
 
     def fail_external_search(*_args, **_kwargs):
         raise AssertionError("managing a Library paper must not search public sources")
@@ -2083,8 +2077,9 @@ def test_quick_answer_opens_a_stored_library_paper_without_scholarly_search(
     from sixsentences_server.chat.service import ToolStep
     from sixsentences_server.core.db import DocumentRow, User, WorkRow, db_session
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_handler_answering("I opened the stored paper [WLIB].")),
     )
 
@@ -2174,9 +2169,7 @@ def test_chat_uses_tools_and_records_steps(
             return '{"action": "tool", "tool": "find_papers", "query": "iac llm evaluation", "reason": "user wants newer papers"}'
         return "A newer paper exists [W9]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     fake_step = ToolStep(
         tool="find_papers",
         query="iac llm evaluation",
@@ -2237,9 +2230,7 @@ def test_follow_up_can_explicitly_forbid_new_research(
             return '{"action": "answer"}'
         return "The current paper uses self-attention throughout the architecture [W1]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "no-new-search"}).json()
     run_id = client.post(
@@ -2272,9 +2263,7 @@ def test_substantive_follow_up_refreshes_the_research_boundary(
             return '{"action": "tool", "tool": "find_papers", "query": "llm screening overview", "reason": "ground the overview"}'
         return "The evidence concerns title and abstract screening [W9]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     queries: list[str] = []
 
     def execute(tool: str, query: str, reason: str) -> tuple[ToolStep, list[WorkRecord]]:
@@ -2351,9 +2340,7 @@ def test_semantic_follow_up_inherits_context_and_keeps_the_search_floor(
             return '{"label":"supported","reason":"ok"}'
         return "Terraform is an infrastructure-as-code tool."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     queries: list[str] = []
 
     def execute(tool: str, query: str, reason: str):
@@ -2415,9 +2402,7 @@ def test_paper_refinement_keeps_the_original_topic_and_primary_constraint(
             return '{"action":"tool","tool":"find_papers","query":"retrieval augmented generation original paper","reason":"find the original methods"}'
         return "The original methods are listed with year and venue [W-RAG-1] [W-RAG-2]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     queries: list[str] = []
 
     def execute(tool: str, query: str, reason: str):
@@ -2495,9 +2480,7 @@ def test_named_paper_comparison_follow_up_retrieves_the_named_works(
             return '{"action": "answer"}'
         return "BERT and GPT-3 extend the original Transformer in different ways [W1001] [W1002]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[str] = []
 
     def fake_execute(tool: str, query: str, reason: str):
@@ -2577,9 +2560,7 @@ def test_multi_paper_follow_up_searches_until_contract_is_satisfied_and_reads_so
             return '{"action":"tool","tool":"find_papers","query":"efficient attention 2024","reason":"locate current primary work"}'
         return "The three qualifying primary papers report distinct efficiency evidence [W1101] [W1102] [W1103]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[str] = []
     web_calls = 0
 
@@ -2699,9 +2680,7 @@ def test_empty_foundational_search_recovers_without_querying_requested_output_fi
             return '{"action":"answer"}'
         return "The originating method paper is the 2020 NeurIPS paper [W1700]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     queries: list[str] = []
     tools: list[str] = []
 
@@ -2776,9 +2755,7 @@ def test_exact_arxiv_recovery_opens_and_highlights_the_requested_paper(
             return '{"action":"answer"}'
         return "The original paper is open in the reader [ARXIV:2005.11401]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[str] = []
 
     def fake_execute(tool: str, query: str, reason: str):
@@ -2858,8 +2835,9 @@ def test_terse_followup_opens_the_paper_named_in_the_previous_answer(
     """A definite follow-up must not search the literal words 'lade Paper'."""
     from sixsentences_server.core.db import ChatMessageRow, Run, WorkRow, db_session
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_handler_answering("I opened the discussed paper.")),
     )
 
@@ -2946,9 +2924,7 @@ def test_completed_run_gets_a_closing_summary_message(
             model, prompt
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -2993,8 +2969,9 @@ def test_ask_mode_searches_the_web_and_attaches_a_requested_chart(
 
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "test-key")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _handler_answering("Terraform IaC is moving fast [W1] [example.org].")
         ),
@@ -3071,9 +3048,7 @@ def test_ask_mode_comparison_builds_table_before_optional_paper_actions(
             return '{"label": "supported", "reason": "ok"}'
         return "The structured comparison shows different evaluation settings [W1] [W2]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search",
         lambda question, primary_query, **kwargs: (
@@ -3174,9 +3149,7 @@ def test_ask_mode_constrained_comparison_searches_broadly_and_reads_each_source(
             return '{"label":"supported","reason":"reported on the cited PDF page"}'
         return "Three qualifying primary studies were found and their PDFs were read before comparison [W-EA-1] [W-EA-2] [W-EA-3]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     search_calls: list[tuple[str, int]] = []
 
     def fake_search(question: str, query: str, *, limit: int, **_kwargs):
@@ -3334,9 +3307,7 @@ def test_quick_answer_honours_a_fifteen_paper_overview_end_to_end(
             return '{"label": "supported", "reason": "ok"}'
         return "Die Tabelle enthält die 15 ausgewählten Paper."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search",
         lambda question, primary_query, **kwargs: (
@@ -3461,9 +3432,7 @@ def test_the_planner_reads_intent_where_keywords_fail(
             return '{"academic_search": true, "web_search": true, "search_query": "\\"infrastructure as code\\" AND security", "web_query": "IaC security current practice", "chart": false, "cite": false, "show_paper": false}'
         return "IaC security is active [W1] [example.org]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     searched_queries: list[str] = []
 
     def fake_search(question: str, primary_query: str, **kwargs):
@@ -3543,9 +3512,7 @@ def test_explicit_official_sources_survive_a_planner_web_search_miss(
             return '{"label":"supported","reason":"ok"}'
         return "Terraform is an infrastructure-as-code system [W1] [developer.hashicorp.com]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search",
         lambda *args, **kwargs: (
@@ -3630,9 +3597,7 @@ def test_quick_answer_searches_then_reads_the_best_page(
         assert "No academic sources could be retrieved" not in prompt
         return "The opened guidance provides the detail [example.org]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[tuple[str, str]] = []
 
     def fake_tool(tool: str, query: str, reason: str):
@@ -3728,9 +3693,7 @@ def test_a_thin_first_search_triggers_one_visible_refined_pass(
             return '{"academic_search": true, "web_search": false, "search_query": "\\"tortured phrases\\"", "web_query": "", "chart": false, "cite": false, "show_paper": false}'
         return "Little is published [W7]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[str] = []
 
     def fake_search(question: str, primary_query: str, **kwargs):
@@ -3780,9 +3743,7 @@ def test_explicit_paper_request_runs_distinct_searches_until_title_match(
             return '{"academic_search":true,"web_search":false,"search_query":"infrastructure as code Terraform concept","web_query":"","chart":false,"cite":false,"show_paper":false}'
         return "A primary Terraform paper was located [W999]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     calls: list[str] = []
 
     def fake_search(user_question: str, primary_query: str, **kwargs):
@@ -3848,8 +3809,9 @@ def test_ask_mode_answers_capability_questions_without_searching(
         return ([], "test-source")
 
     monkeypatch.setattr("sixsentences_server.pipeline.ask._quick_search", no_search)
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _handler_answering(
                 "SixSentences_ runs audited searches, screens papers, writes LaTeX and draws figures."

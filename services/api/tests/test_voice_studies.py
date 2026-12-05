@@ -5,6 +5,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
@@ -116,7 +117,7 @@ def test_legacy_pilot_session_settles_into_live_interview(
         target.write_bytes(b"ID3 live audio")
         return target.stat().st_size
 
-    monkeypatch.setattr("sixsentences_server.api.app.transcode_to_mp3", fake_transcode)
+    patch_api(monkeypatch, "transcode_to_mp3", fake_transcode)
 
     def fake_analysis(pool, *, segments, speakers, title, guide, language):
         return {
@@ -130,7 +131,7 @@ def test_legacy_pilot_session_settles_into_live_interview(
             "language": language,
         }
 
-    monkeypatch.setattr("sixsentences_server.api.app.run_interview_analysis", fake_analysis)
+    patch_api(monkeypatch, "run_interview_analysis", fake_analysis)
 
     class FakePool:
         clients = {"fake": object()}
@@ -138,7 +139,7 @@ def test_legacy_pilot_session_settles_into_live_interview(
         def pinned(self, ref):
             return self
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     finalized = client.post(
         f"/voice/sessions/{session_payload['id']}/finalize",
         json={
@@ -232,7 +233,7 @@ def test_pilot_audio_rejects_a_reapproved_replacement_scope_before_decode(
         information["dpia_public_scope_token"] = "replacement-approved-scope"
         study_row.participant_information = information
     monkeypatch.setattr(
-        "sixsentences_server.api.app.base64.b64decode",
+        "base64.b64decode",
         lambda *args, **kwargs: pytest.fail("stale-scope audio was decoded"),
     )
     refused = client.post(
@@ -455,10 +456,8 @@ def test_study_agent_auto_apply_refuses_session_started_during_provider_wait(
             actions=[{"operation": "set_persona", "changes": {"tone": "formal"}}],
         )
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.run_study_agent", start_participant_then_return_change
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "run_study_agent", start_participant_then_return_change)
     refused = client.post(
         f"/voice/studies/{study['id']}/chat",
         json={"question": "Make the tone formal.", "auto_apply": True},
@@ -491,7 +490,7 @@ def test_study_agent_honors_exact_probe_count_for_novice_request(
 
             return R()
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     reply = client.post(
         f"/voice/studies/{study['id']}/chat",
         json={
@@ -563,7 +562,7 @@ def test_study_agent_repairs_an_explicit_twelve_topic_request(
                 )
             return R()
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     reply = client.post(
         f"/voice/studies/{study['id']}/chat",
         json={
@@ -593,7 +592,7 @@ def test_designer_proposals_stage_and_apply_once(
 
             return R()
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     reply = client.post(
         f"/voice/studies/{study['id']}/chat",
         json={"question": "Mach den Ton formaler.", "auto_apply": False},

@@ -3,9 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
+from api_seams import patch_api
 from fastapi import HTTPException
 
-from sixsentences_server.api.app import _require_public_chat_web_search_scope
+from sixsentences_server.api.assistant.chat import _require_public_chat_web_search_scope
 from sixsentences_server.chat.service import explicit_web_research_request
 
 
@@ -70,9 +71,7 @@ def test_positive_search_with_unrelated_negation_still_requires_approval(questio
 def test_narrower_intent_does_not_weaken_the_exact_query_approval_gate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.get_settings", lambda: SimpleNamespace(websearch_enabled=True)
-    )
+    patch_api(monkeypatch, "get_settings", lambda: SimpleNamespace(websearch_enabled=True))
     incidental = "Our workshop takes place online. Please remember that."
     _require_public_chat_web_search_scope(incidental, False)
     with pytest.raises(HTTPException) as injected_query:

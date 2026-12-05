@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from threading import Event
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
 from sqlalchemy import select
@@ -721,7 +722,7 @@ def test_queued_live_analysis_rechecks_reapproved_replacement_scope_before_egres
     def enqueue(_background, function, *args, **_kwargs):
         queued.append((function, args))
 
-    monkeypatch.setattr("sixsentences_server.api.app.enqueue_job", enqueue)
+    patch_api(monkeypatch, "enqueue_job", enqueue)
     claim_voice_relay(payload["id"], payload["token"])
     persist_relay_closed(payload["id"], _result())
     response = client.post(f"/voice/sessions/{payload['id']}/finalize", json={})
@@ -738,8 +739,9 @@ def test_queued_live_analysis_rechecks_reapproved_replacement_scope_before_egres
     )
     assert reapproved.status_code == 200, reapproved.text
     assert reapproved.json()["spoken_processing_ready"] is True
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda *_args, **_kwargs: pytest.fail("stale transcript reached a provider"),
     )
     function, args = queued[0]
@@ -790,9 +792,9 @@ def test_live_analysis_holds_scope_fence_through_provider_egress(
             "language": kwargs["language"],
         }
 
-    monkeypatch.setattr("sixsentences_server.api.app.enqueue_job", enqueue)
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda _settings: FakePool())
-    monkeypatch.setattr("sixsentences_server.api.app.run_interview_analysis", analyze)
+    patch_api(monkeypatch, "enqueue_job", enqueue)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: FakePool())
+    patch_api(monkeypatch, "run_interview_analysis", analyze)
     claim_voice_relay(payload["id"], payload["token"])
     persist_relay_closed(payload["id"], _result())
     response = client.post(f"/voice/sessions/{payload['id']}/finalize", json={})

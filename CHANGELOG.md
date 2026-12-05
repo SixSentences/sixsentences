@@ -30,6 +30,14 @@ equivalents for Python package metadata.
 
 ### Changed
 
+- Split the 35,000-line `services/api/src/sixsentences_server/api/app.py` into one
+  package per service (`identity`, `library`, `review`, `assistant`, `writing`,
+  `datahub`, `studies`, `platform`) with 56 route modules and topic modules for the
+  helpers that several services share. Paths, methods and handlers are unchanged:
+  the route contract digest is identical and each of the 405 operations resolves to
+  the same handler in the same order. Background tasks are registered by name with
+  the module that owns them, and tests patch API dependencies with
+  `tests/api_seams.py`. Seven helpers that nothing referenced were removed.
 - Set the web client in the typefaces of the hosted SixSentences app: Geist Sans for
   interface text, Geist Mono for code and labels, and Instrument Serif for display
   headings, in place of the system fonts and Georgia. Both families are OFL-1.1 and

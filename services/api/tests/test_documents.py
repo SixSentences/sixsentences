@@ -7,6 +7,7 @@ from io import BytesIO
 
 import pypdf
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pypdf.errors import DependencyError
@@ -189,7 +190,9 @@ def test_upload_doi_wrapper_does_not_create_an_empty_suffix() -> None:
     stub = _ExactOA({"doi:10.5555/": foreign})
 
     work, resolved_by = _resolve_metadata(
-        "(doi:10.5555/)", "identity.pdf", stub  # type: ignore[arg-type]
+        "(doi:10.5555/)",
+        "identity.pdf",
+        stub,  # type: ignore[arg-type]
     )
 
     assert stub.requested == ["doi:10.5555/)"]
@@ -384,15 +387,21 @@ def test_upload_arxiv_candidate_never_resolves_a_foreign_prefix(text: str) -> No
         {
             f"doi:10.48550/arXiv.{identifier}": foreign
             for identifier in (
-                "1501.00001", "1502.00002", "1513.00001",
-                "hep-th/9901001", "th/9901001", "math/0611800",
+                "1501.00001",
+                "1502.00002",
+                "1513.00001",
+                "hep-th/9901001",
+                "th/9901001",
+                "math/0611800",
             )
         }
     )
 
     assert _find_arxiv_id(text) is None
     work, resolved_by = _resolve_metadata(
-        text, "synthetic-upload.pdf", stub  # type: ignore[arg-type]
+        text,
+        "synthetic-upload.pdf",
+        stub,  # type: ignore[arg-type]
     )
 
     assert stub.requested == []
@@ -445,7 +454,9 @@ def test_upload_arxiv_candidate_rejects_truncation_at_metadata_limit(
     )
     assert _find_arxiv_id(text) is None
     assert _resolve_metadata(
-        text, "synthetic-upload.pdf", stub  # type: ignore[arg-type]
+        text,
+        "synthetic-upload.pdf",
+        stub,  # type: ignore[arg-type]
     ) == (None, None)
     assert stub.requested == []
 
@@ -468,7 +479,8 @@ def test_upload_arxiv_candidate_does_not_start_outside_metadata_limit() -> None:
         ("arXiv:math.CA/0611800v3", "synthetic-upload.pdf", None, "math/0611800"),
         ("", "1501.00001v3.pdf", None, "1501.00001"),
         (
-            "", "synthetic-upload.pdf",
+            "",
+            "synthetic-upload.pdf",
             "https://export.arxiv.org/pdf/cs.AI/9901001v2.pdf?download=1",
             "cs/9901001",
         ),
@@ -485,7 +497,8 @@ def test_ingest_upload_arxiv_requires_exact_versionless_identity(
 ) -> None:
     init_db()
     text = " ".join(
-        part for part in ("Synthetic identifier extraction study.", page_token, "Author Example.")
+        part
+        for part in ("Synthetic identifier extraction study.", page_token, "Author Example.")
         if part
     )
     pdf = _mini_pdf(text)
@@ -1126,9 +1139,7 @@ def test_ask_with_attached_pdf_cites_on_request_only(
             return f'''The uploaded paper argues for drift checks [{box["wid"]}].\nSOURCES: [{{"work_id": "{box["wid"]}", "page": 1, "quote": "drift checks keep Terraform states honest"}}, {{"work_id": "{box["wid"]}", "page": 1, "quote": "this sentence is not in the paper at all"}}]'''
         return '"terraform" AND "drift"'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search", lambda question, primary: ([], "none")
     )
@@ -1181,9 +1192,7 @@ def test_ask_about_attached_pdf_skips_web_and_unrequested_citation(
             return "The paper's key point is continuous drift checks."
         return '"terraform" AND "drift"'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search", lambda question, primary: ([], "none")
     )
@@ -1230,9 +1239,7 @@ def test_ask_marks_passages_in_the_reader_on_request(
             return "The key passage is highlighted on page 1."
         return '"terraform" AND "drift"'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search", lambda question, primary: ([], "none")
     )
@@ -1275,9 +1282,7 @@ def test_chat_bibtex_wish_returns_citation_card(
             return '{"action": "answer"}'
         return "The card below has the citation ready [W1]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -1310,9 +1315,7 @@ def test_show_paper_opens_reader_with_verified_highlights_only(
             return '{"action": "answer"}'
         return "The reader shows the passage on page 1."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -1346,9 +1349,7 @@ def test_agent_can_save_the_current_paper_to_the_library(
             return '{"action": "answer"}'
         return "The paper is saved in your Library."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -1391,9 +1392,7 @@ def test_chat_selection_anchors_the_turn_on_the_marked_passage(
             return '{"action": "answer"}'
         return "That passage names the core strategy [W1]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     app = create_app()
     client = _authed(app)
     project = client.post("/projects", json={"name": "demo"}).json()
@@ -1536,9 +1535,7 @@ def test_citation_over_title_only_upload_never_sends_private_title_to_web_search
             return '{"label": "supported", "reason": "ok"}'
         return "Die Karte unter dieser Antwort ist bereit."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search", lambda question, primary: ([], "none")
     )
@@ -1603,9 +1600,7 @@ def test_citation_does_not_claim_web_lookup_when_processing_gate_is_closed(
     def reject_external_tool(*args: object, **kwargs: object) -> object:
         raise AssertionError("the disabled web-search path must not execute")
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.pipeline.ask._quick_search", lambda question, primary: ([], "none")
     )

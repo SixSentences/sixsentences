@@ -5,12 +5,12 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
 from sqlalchemy import select
 
-import sixsentences_server.api.app as api_app
 from sixsentences_server.api.app import create_app
 from sixsentences_server.core.db import (
     InterviewRow,
@@ -247,7 +247,7 @@ def test_writer_links_multiple_interviews_with_explicit_access(
                 model="fake",
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     response = client.post(
         f"/writer/{doc['public_id']}/chat",
         json={"message": "Compare how mentoring affected onboarding workload."},
@@ -319,8 +319,8 @@ def test_writer_rechecks_voice_scope_immediately_before_provider_egress(
         json={"sources": [{"interview_id": interview_id, "mode": "analysis"}]},
     )
     assert linked.status_code == 200, linked.text
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: _WriterScopePool())
-    original_build_scoped_pool = api_app._build_scoped_pool
+    patch_api(monkeypatch, "_build_pool", lambda _settings: _WriterScopePool())
+    original_build_scoped_pool = api_attr("_build_scoped_pool")
     scope_replaced = False
 
     def replace_scope_before_egress(*args, **kwargs):
@@ -335,9 +335,9 @@ def test_writer_rechecks_voice_scope_immediately_before_provider_egress(
             scope_replaced = True
         return original_build_scoped_pool(*args, **kwargs)
 
-    monkeypatch.setattr(api_app, "_build_scoped_pool", replace_scope_before_egress)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "_build_scoped_pool", replace_scope_before_egress)
+    patch_api(
+        monkeypatch,
         "run_assistant_turn",
         lambda *args, **kwargs: pytest.fail("stale voice evidence reached a provider"),
     )
@@ -392,8 +392,8 @@ def test_writer_holds_voice_scope_fence_during_provider_call(
         provider_returned.set()
         return AssistantTurn(reply="Mentoring helped.")
 
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: _WriterScopePool())
-    monkeypatch.setattr(api_app, "run_assistant_turn", fake_writer_turn)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: _WriterScopePool())
+    patch_api(monkeypatch, "run_assistant_turn", fake_writer_turn)
     response = client.post(
         f"/writer/{doc['public_id']}/chat",
         json={"message": "Summarize the linked interview evidence."},
@@ -429,9 +429,9 @@ def test_writer_holds_voice_scope_fence_during_result_review(
     review_returned = threading.Event()
     mutation_errors: list[BaseException] = []
     mutation_threads: list[threading.Thread] = []
-    monkeypatch.setattr(api_app, "_build_pool", lambda _settings: _WriterScopePool())
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "_build_pool", lambda _settings: _WriterScopePool())
+    patch_api(
+        monkeypatch,
         "run_assistant_turn",
         lambda *args, **kwargs: AssistantTurn(
             reply="Mentoring helped.",
@@ -460,7 +460,7 @@ def test_writer_holds_voice_scope_fence_during_result_review(
         review_returned.set()
         return SimpleNamespace(answer="Mentoring helped.", complete=True, summary="Verified.")
 
-    monkeypatch.setattr(api_app, "review_execution_results", fake_review)
+    patch_api(monkeypatch, "review_execution_results", fake_review)
     response = client.post(
         f"/writer/{doc['public_id']}/chat",
         json={"message": "Summarize the linked interview evidence."},
@@ -564,7 +564,7 @@ def test_latest_survey_correction_does_not_reuse_linked_interview(
                 model="fake",
             )
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     first = client.post(
         f"/writer/{doc['public_id']}/chat",
         json={"message": "Schreib auf Basis des Interviews einen Ergebnisteil."},

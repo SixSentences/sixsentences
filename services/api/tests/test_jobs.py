@@ -5,11 +5,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import patch_api
 from fastapi import BackgroundTasks
 from sqlalchemy.exc import OperationalError
 
 import sixsentences_server.jobs as jobs
-from sixsentences_server.api.app import _execute_ask
+from sixsentences_server.api.assistant.jobs import _execute_ask
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.db import (
     BackgroundJobRow,
@@ -190,7 +191,7 @@ def test_execute_ask_recovers_a_failed_database_transaction(
         session.add(WorkRow(id="W-DUPLICATE", title="duplicate", payload={}))
         session.flush()
 
-    monkeypatch.setattr("sixsentences_server.api.app.execute_ask", violate_unique_constraint)
+    patch_api(monkeypatch, "execute_ask", violate_unique_constraint)
     _execute_ask(run_id)
     with db_session() as session:
         run = session.get(Run, run_id)

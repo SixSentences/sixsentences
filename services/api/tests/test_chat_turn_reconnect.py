@@ -8,15 +8,16 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from sixsentences_server.api.app import (
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.assistant.chat import (
     _ensure_chat_turn_terminal_receipt,
     _heartbeat_chat_turn,
-    create_app,
 )
 from sixsentences_server.chat.ledger import ensure_chat_turn_terminal_event
 from sixsentences_server.core.db import (
@@ -122,8 +123,8 @@ def test_failed_turn_logs_only_fixed_reason_and_exception_types(
         kwargs["event_sink"]("answer.started", {"phase": "writing"})
         raise ChatError(marker) from LLMConfigError(marker + "_CAUSE")
 
-    monkeypatch.setattr("sixsentences_server.api.app.answer_question", unavailable)
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda _settings: mock_pool())
+    patch_api(monkeypatch, "answer_question", unavailable)
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool())
     client = _authed(create_app(), email="chat-diagnostic@example.test", org="Diagnostics")
     public_id, run_id = _create_run(client)
     response = client.post(
@@ -490,9 +491,7 @@ def test_remounted_client_sees_progress_and_terminal_answer_without_resubmitting
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     app = create_app()
     client = _authed(app, email="chat-remount@example.test", org="Chat Remount")
     worker = TestClient(app)
@@ -623,9 +622,10 @@ def test_chat_event_ledger_replays_exact_suffix_then_follows_without_rerun(
             tools_used=["read_paper"],
         )
 
-    monkeypatch.setattr("sixsentences_server.api.app.answer_question", fake_answer)
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(monkeypatch, "answer_question", fake_answer)
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: "{}"),
     )
     app = create_app()

@@ -8,11 +8,13 @@ import threading
 from typing import Any
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 import sixsentences_server.jobs as jobs
-from sixsentences_server.api.app import _execute_paper_enrichment, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.library.jobs import _execute_paper_enrichment
 from sixsentences_server.config import get_settings
 from sixsentences_server.core.auth import add_member, authenticate
 from sixsentences_server.core.db import (
@@ -163,8 +165,8 @@ def test_exact_identity_job_previews_then_explicitly_applies_fill_only_metadata(
     init_db()
     _OpenAlexStub.calls = 0
     _CrossrefStub.calls = 0
-    monkeypatch.setattr("sixsentences_server.api.app.OpenAlexClient", _OpenAlexStub)
-    monkeypatch.setattr("sixsentences_server.api.app.CrossrefClient", _CrossrefStub)
+    patch_api(monkeypatch, "OpenAlexClient", _OpenAlexStub)
+    patch_api(monkeypatch, "CrossrefClient", _CrossrefStub)
     app = create_app()
     client = TestClient(app)
     token = _register(client, "enrich@example.org", "Enrichment Lab")
@@ -221,8 +223,8 @@ def test_manual_clear_tombstone_blocks_a_provider_proposal(
 ) -> None:
     del settings
     init_db()
-    monkeypatch.setattr("sixsentences_server.api.app.OpenAlexClient", _OpenAlexStub)
-    monkeypatch.setattr("sixsentences_server.api.app.CrossrefClient", _CrossrefStub)
+    patch_api(monkeypatch, "OpenAlexClient", _OpenAlexStub)
+    patch_api(monkeypatch, "CrossrefClient", _CrossrefStub)
     client = TestClient(create_app())
     token = _register(client, "tombstone@example.org", "Tombstone Lab")
     client.headers["Authorization"] = f"Bearer {token}"
@@ -246,8 +248,8 @@ def test_title_only_paper_is_rejected_and_receipt_is_creator_org_private(
 ) -> None:
     del settings
     init_db()
-    monkeypatch.setattr("sixsentences_server.api.app.OpenAlexClient", _OpenAlexStub)
-    monkeypatch.setattr("sixsentences_server.api.app.CrossrefClient", _CrossrefStub)
+    patch_api(monkeypatch, "OpenAlexClient", _OpenAlexStub)
+    patch_api(monkeypatch, "CrossrefClient", _CrossrefStub)
     app = create_app()
     owner = TestClient(app)
     owner_token = _register(owner, "owner@example.org", "Owner Lab")
@@ -283,8 +285,8 @@ def test_receipt_is_private_from_another_user_in_the_same_org(
 ) -> None:
     del settings
     init_db()
-    monkeypatch.setattr("sixsentences_server.api.app.OpenAlexClient", _OpenAlexStub)
-    monkeypatch.setattr("sixsentences_server.api.app.CrossrefClient", _CrossrefStub)
+    patch_api(monkeypatch, "OpenAlexClient", _OpenAlexStub)
+    patch_api(monkeypatch, "CrossrefClient", _CrossrefStub)
     app = create_app()
     owner = TestClient(app)
     token = _register(owner, "workspace-owner@example.org", "Shared Lab")
@@ -348,8 +350,8 @@ def test_apply_rejects_a_changed_library_revision(
 ) -> None:
     del settings
     init_db()
-    monkeypatch.setattr("sixsentences_server.api.app.OpenAlexClient", _OpenAlexStub)
-    monkeypatch.setattr("sixsentences_server.api.app.CrossrefClient", _CrossrefStub)
+    patch_api(monkeypatch, "OpenAlexClient", _OpenAlexStub)
+    patch_api(monkeypatch, "CrossrefClient", _CrossrefStub)
     client = TestClient(create_app())
     token = _register(client, "revision@example.org", "Revision Lab")
     client.headers["Authorization"] = f"Bearer {token}"
@@ -521,8 +523,9 @@ def test_cancel_retry_generation_rejects_a_late_result_from_the_old_attempt(
             [],
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.discover_missing_metadata",
+    patch_api(
+        monkeypatch,
+        "discover_missing_metadata",
         controlled_discovery,
     )
     first = threading.Thread(target=_execute_paper_enrichment, args=(receipt_id,))

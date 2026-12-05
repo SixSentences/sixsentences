@@ -6,17 +6,18 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from sixsentences_server.api.app import (
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.review.helpers import (
     _confirmed_protocol_web_search,
-    _public_review_reason,
     _public_run_config,
-    _public_run_error,
-    create_app,
 )
+from sixsentences_server.api.review.runs import _public_run_error
+from sixsentences_server.api.shared.runs import _public_review_reason
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.auth import _API_KEY_ROUTE_SCOPES
 from sixsentences_server.core.db import (
@@ -209,7 +210,7 @@ def test_self_signup_disabled_closes_register_but_keeps_account_recovery(
     """Closed registration does not lock existing users out of their accounts."""
     client = _authed(create_app())
     monkeypatch.setenv("SIX_SELF_SIGNUP", "0")
-    monkeypatch.setattr("sixsentences_server.api.app.send_email", lambda *args, **kwargs: None)
+    patch_api(monkeypatch, "send_email", lambda *args, **kwargs: None)
     get_settings.cache_clear()
     fresh = TestClient(create_app())
     denied = fresh.post(
@@ -329,7 +330,7 @@ def test_cancelled_run_closes_the_sse_stream_immediately(corpus: DuckDBCorpus) -
 def test_ask_run_exposes_progress_before_the_worker_claims_it(
     corpus: DuckDBCorpus, monkeypatch
 ) -> None:
-    monkeypatch.setattr("sixsentences_server.api.app.enqueue_job", lambda *args, **kwargs: 1)
+    patch_api(monkeypatch, "enqueue_job", lambda *args, **kwargs: 1)
     client = _authed(create_app(), email="queued-ask@acme.org", org="Queued Ask")
     created = client.post("/runs", json={"question": "What can SixSentences do?", "mode": "ask"})
     assert created.status_code == 202
@@ -494,9 +495,7 @@ def test_chat_stream_emits_live_deltas_and_persists_answer(
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="stream@acme.org", org="Stream")
     project = client.post("/projects", json={"name": "d"}).json()
     run_id = client.post(
@@ -536,9 +535,7 @@ def test_sync_chat_persists_the_authoritative_body_turn_id(
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="sync-turn@acme.org", org="Sync Turn")
     project = client.post("/projects", json={"name": "d"}).json()
     run_id = client.post(
@@ -594,9 +591,7 @@ def test_successful_chat_turn_persists_one_turn_id_on_every_message_payload(
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.chat.service._execute_tool",
         lambda tool, query, reason: (
@@ -656,7 +651,7 @@ def test_chat_turn_stop_before_start_is_durable_idempotent_and_tenant_scoped(
     from sixsentences_server.core.db import ChatTurnRow, CreditEventRow
     from sixsentences_server.llm.mock import mock_pool
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: mock_pool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool())
     app = create_app()
     client = _authed(app, email="pre-stop@acme.org", org="Pre Stop")
     project = client.post("/projects", json={"name": "d"}).json()
@@ -720,7 +715,7 @@ def test_chat_turn_stop_interrupts_active_provider_without_fallback(
         return answer_question(*args, **kwargs)
 
     if stop_after_publication:
-        monkeypatch.setattr("sixsentences_server.api.app.answer_question", pause_after_publication)
+        patch_api(monkeypatch, "answer_question", pause_after_publication)
 
     def handler(model: str, prompt: str) -> str:
         if "User request:" in prompt:
@@ -732,8 +727,9 @@ def test_chat_turn_stop_interrupts_active_provider_without_fallback(
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             handler, stream_delay_seconds=0 if stop_after_publication else 0.02
         ),
@@ -823,9 +819,7 @@ def test_chat_turn_allows_only_one_active_turn_per_run(corpus: DuckDBCorpus, mon
             return '{"queries":[]}'
         return '{"inclusion_criteria":[],"exclusion_criteria":[],"query_string":"transformer"}'
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     app = create_app()
     client = _authed(app, email="one-turn@acme.org", org="One Turn")
     worker_client = TestClient(app)
@@ -1033,7 +1027,6 @@ def test_search_creation_rolls_back_if_durable_enqueue_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A queue failure must not expose an orphan run or capacity hold."""
-    import sixsentences_server.api.app as app_module
     from sixsentences_server.core.db import CapacityReservationRow
 
     client = _authed(create_app(), email="queue-rollback@lab.org", org="Queue Rollback")
@@ -1056,7 +1049,7 @@ def test_search_creation_rolls_back_if_durable_enqueue_fails(
         assert kwargs.get("session") is not None
         raise RuntimeError("synthetic queue failure")
 
-    monkeypatch.setattr(app_module, "enqueue_job", failing_enqueue)
+    patch_api(monkeypatch, "enqueue_job", failing_enqueue)
     with pytest.raises(RuntimeError, match="synthetic queue failure"):
         client.post(
             f"/projects/{project['id']}/runs",
@@ -1083,7 +1076,6 @@ def test_protocol_approval_rolls_back_if_durable_enqueue_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Approval and its resume outbox row are one atomic transition."""
-    import sixsentences_server.api.app as app_module
 
     client = _authed(
         create_app(),
@@ -1107,7 +1099,7 @@ def test_protocol_approval_rolls_back_if_durable_enqueue_fails(
         assert kwargs.get("session") is not None
         raise RuntimeError("synthetic approval queue failure")
 
-    monkeypatch.setattr(app_module, "enqueue_job", failing_enqueue)
+    patch_api(monkeypatch, "enqueue_job", failing_enqueue)
     with pytest.raises(RuntimeError, match="synthetic approval queue failure"):
         client.post(f"/runs/{run_id}/protocol/approve", json={})
 
@@ -1131,7 +1123,6 @@ def test_web_protocol_gate_requires_fresh_confirmation_for_edited_scope(
     edited_criteria: list[str],
 ) -> None:
     """Run creation consent cannot authorize later protocol edits."""
-    import sixsentences_server.api.app as app_module
 
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "test-openrouter-web-key")
     get_settings.cache_clear()
@@ -1160,7 +1151,7 @@ def test_web_protocol_gate_requires_fresh_confirmation_for_edited_scope(
         scheduled.append((task, args, kwargs))
         return 1
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     rejected = client.post(f"/runs/{run_id}/protocol/approve", json={edit_field: edited_criteria})
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["code"] == "web_search_public_scope_confirmation_required"
@@ -1196,8 +1187,10 @@ def test_web_protocol_gate_requires_fresh_confirmation_for_edited_scope(
     def fake_resume_run(*args: object, **kwargs: object) -> None:
         resume_calls.append(kwargs)
 
-    monkeypatch.setattr(app_module, "resume_run", fake_resume_run)
-    app_module._resume(run_id, changed_after_confirmation.model_dump(mode="json"), scheduled_config)
+    patch_api(monkeypatch, "resume_run", fake_resume_run)
+    api_attr("_resume")(
+        run_id, changed_after_confirmation.model_dump(mode="json"), scheduled_config
+    )
     assert resume_calls and resume_calls[0]["web_search"] is False
     with db_session() as session:
         skipped = session.scalar(
@@ -1784,7 +1777,6 @@ def test_queued_pubmed_run_fails_closed_if_runtime_is_disabled_before_execution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A deployment change cannot silently mutate an accepted review."""
-    import sixsentences_server.api.app as app_module
 
     monkeypatch.setenv("SIX_PUBMED_ENABLED", "0")
     monkeypatch.setenv("SIX_PUBMED_EMAIL", "")
@@ -1802,7 +1794,7 @@ def test_queued_pubmed_run_fails_closed_if_runtime_is_disabled_before_execution(
         session.flush()
         run_id = run.id
 
-    app_module._execute(
+    api_attr("_execute")(
         run_id,
         query=None,
         live=False,
@@ -1834,7 +1826,6 @@ def test_pubmed_resume_workers_return_to_resumable_state_if_flag_turns_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A deployment race blocks egress without terminally failing a checkpoint."""
-    import sixsentences_server.api.app as app_module
 
     monkeypatch.setenv("SIX_PUBMED_ENABLED", "0")
     monkeypatch.setenv("SIX_PUBMED_EMAIL", "")
@@ -1877,10 +1868,10 @@ def test_pubmed_resume_workers_return_to_resumable_state_if_flag_turns_off(
     def forbidden_pipeline(*args: object, **kwargs: object) -> None:
         pytest.fail("the disabled PubMed resume reached the research pipeline")
 
-    monkeypatch.setattr(app_module, "resume_run", forbidden_pipeline)
-    monkeypatch.setattr(app_module, "execute_run", forbidden_pipeline)
-    app_module._resume(gated_id, protocol.model_dump(mode="json"), {"pubmed": True})
-    app_module._resume_paused(paused_id)
+    patch_api(monkeypatch, "resume_run", forbidden_pipeline)
+    patch_api(monkeypatch, "execute_run", forbidden_pipeline)
+    api_attr("_resume")(gated_id, protocol.model_dump(mode="json"), {"pubmed": True})
+    api_attr("_resume_paused")(paused_id)
 
     with db_session() as session:
         gated = session.get(Run, gated_id)
@@ -2000,7 +1991,7 @@ def test_chat_web_intent_requires_per_turn_confirmation_before_charge(
     def should_not_answer(*args: object, **kwargs: object) -> None:
         raise AssertionError("an unconfirmed web turn must not reach the agent")
 
-    monkeypatch.setattr("sixsentences_server.api.app.answer_question", should_not_answer)
+    patch_api(monkeypatch, "answer_question", should_not_answer)
     body = {"question": "Search the web for the latest official guidance"}
     path = f"/runs/{public_id}/chat"
     if stream:
@@ -2034,8 +2025,9 @@ def test_free_quick_answer_keeps_the_bounded_direct_url_reader(
 ) -> None:
     """Reading an exact user-provided page is not a new web-discovery search."""
     queued: list[int] = []
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.enqueue_job",
+    patch_api(
+        monkeypatch,
+        "enqueue_job",
         lambda background, target, run_id, *args, **kwargs: queued.append(run_id),
     )
     client = _authed(create_app(), email="free-direct-url@lab.org", org="Direct URL")
@@ -2057,7 +2049,6 @@ def test_legacy_resume_paths_disable_unconfirmed_web_search(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Both pause and protocol resumes fail closed for legacy web-enabled rows."""
-    import sixsentences_server.api.app as app_module
 
     client = _authed(create_app(), email="legacy-web-resume@lab.org", org="Legacy Web Resume")
     org_id = client.get("/auth/me").json()["org_id"]
@@ -2091,11 +2082,11 @@ def test_legacy_resume_paths_disable_unconfirmed_web_search(
         scheduled.append((task, args))
         return 1
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     assert client.post(f"/runs/{paused_public_id}/resume").status_code == 202
     assert client.post(f"/runs/{gated_public_id}/protocol/approve", json={}).status_code == 202
-    assert scheduled[0][0] is app_module._resume_paused
-    assert scheduled[1][0] is app_module._resume
+    assert scheduled[0][0] is api_attr("_resume_paused")
+    assert scheduled[1][0] is api_attr("_resume")
     assert scheduled[1][1][-1]["web_search"] is False
     with db_session() as session:
         paused = session.scalar(select(Run).where(Run.public_id == paused_public_id))
@@ -2114,7 +2105,6 @@ def test_living_refresh_does_not_inherit_web_search_confirmation(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unattended refresh stays scholarly-only and records why."""
-    import sixsentences_server.api.app as app_module
 
     client = _authed(create_app(), email="living-web-scope@lab.org", org="Living Web Scope")
     org_id = client.get("/auth/me").json()["org_id"]
@@ -2151,7 +2141,7 @@ def test_living_refresh_does_not_inherit_web_search_confirmation(
         scheduled.append(args)
         return 1
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     response = client.post(f"/runs/{baseline_public_id}/living/refresh", json={"scope": "delta"})
     assert response.status_code == 202, response.text
     refresh_public_id = response.json()["public_id"]
@@ -2226,12 +2216,11 @@ def test_protocol_regenerate_at_the_gate(corpus: DuckDBCorpus) -> None:
 
 
 def test_forgot_and_reset_endpoints(corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch) -> None:
-    import sixsentences_server.api.app as api_module
 
     sent: list[object] = []
     monkeypatch.setattr(get_settings(), "smtp_host", "mail")
-    monkeypatch.setattr(
-        api_module, "send_email", lambda recipient, rendered, settings: sent.append(rendered)
+    patch_api(
+        monkeypatch, "send_email", lambda recipient, rendered, settings: sent.append(rendered)
     )
     client = TestClient(create_app())
     client.post(
@@ -2340,11 +2329,12 @@ def test_document_translation_is_page_scoped_and_cached(
                 text="Die Evidenz bleibt unsicher.", provider="fake", model="translation-test"
             )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.extract_page_texts",
+    patch_api(
+        monkeypatch,
+        "extract_page_texts",
         lambda content, max_pages=60: ["Evidence remains uncertain."],
     )
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
     translated = client.post(
         f"/documents/{document_id}/translation", json={"page": 1, "language": "de"}
     )
@@ -2355,7 +2345,7 @@ def test_document_translation_is_page_scoped_and_cached(
         "text": "Die Evidenz bleibt unsicher.",
         "cached": False,
     }
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: None)
+    patch_api(monkeypatch, "_build_pool", lambda settings: None)
     cached = client.post(
         f"/documents/{document_id}/translation", json={"page": 1, "language": "de"}
     )
@@ -2371,7 +2361,6 @@ def test_full_document_translation_is_queued_and_reports_progress(
 
     import pypdf
 
-    import sixsentences_server.api.app as app_module
     from sixsentences_server.acquisition.store import LocalDocumentStore
 
     client = _authed(create_app(), email="full-translator@lab.org", org="Full Translation")
@@ -2403,7 +2392,7 @@ def test_full_document_translation_is_queued_and_reports_progress(
         scheduled.append(args)
         return 73
 
-    monkeypatch.setattr(app_module, "enqueue_job", fake_enqueue)
+    patch_api(monkeypatch, "enqueue_job", fake_enqueue)
     queued = client.post(f"/documents/{document_id}/translations", json={"language": "de"})
     assert queued.status_code == 202, queued.text
     assert queued.json() == {
@@ -2432,7 +2421,6 @@ def test_full_document_translation_task_resumes_cached_pages(
 
     import pypdf
 
-    import sixsentences_server.api.app as app_module
     from sixsentences_server.acquisition.store import LocalDocumentStore
     from sixsentences_server.documents.translation import read_manifest, translation_paths
 
@@ -2460,8 +2448,8 @@ def test_full_document_translation_task_resumes_cached_pages(
         session.add(document)
         session.flush()
         document_id = document.id
-    monkeypatch.setattr(
-        app_module,
+    patch_api(
+        monkeypatch,
         "extract_page_texts_preserving_paragraphs",
         lambda content, max_pages=400: ["First source page.", "Second source page."],
     )
@@ -2472,9 +2460,11 @@ def test_full_document_translation_task_resumes_cached_pages(
         translated_pages.append(page)
         return f"Translated page {page}."
 
-    monkeypatch.setattr(app_module, "_translate_document_page_text", fake_translate)
-    monkeypatch.setattr(
-        app_module, "render_translated_pdf", lambda **kwargs: b"%PDF-1.4 translated reading edition"
+    patch_api(monkeypatch, "_translate_document_page_text", fake_translate)
+    patch_api(
+        monkeypatch,
+        "render_translated_pdf",
+        lambda **kwargs: b"%PDF-1.4 translated reading edition",
     )
     paths = translation_paths(
         settings.documents_dir,
@@ -2485,7 +2475,7 @@ def test_full_document_translation_task_resumes_cached_pages(
     )
     paths.root.mkdir(parents=True, exist_ok=True)
     paths.page(1, "de").write_text("Already translated.", encoding="utf-8")
-    app_module._execute_document_translation(document_id, org_id, "de")
+    api_attr("_execute_document_translation")(document_id, org_id, "de")
     assert translated_pages == [2]
     assert paths.pdf.read_bytes() == b"%PDF-1.4 translated reading edition"
     manifest = read_manifest(paths.manifest)
@@ -2495,9 +2485,8 @@ def test_full_document_translation_task_resumes_cached_pages(
 
 
 def test_document_translation_retains_identifiers_dropped_by_provider() -> None:
-    import sixsentences_server.api.app as app_module
 
-    translated = app_module._preserve_missing_translation_identifiers(
+    translated = api_attr("_preserve_missing_translation_identifiers")(
         "The source is available at https://example.org/paper and doi:10.1234/example.2026.",
         "Die Quelle ist online verfügbar.",
         language="de",
@@ -2506,7 +2495,7 @@ def test_document_translation_retains_identifiers_dropped_by_provider() -> None:
     assert "https://example.org/paper" in translated
     assert "10.1234/example.2026" in translated
     assert (
-        app_module._preserve_missing_translation_identifiers(
+        api_attr("_preserve_missing_translation_identifiers")(
             "See arXiv:2601.12345.", "Siehe arXiv:2601.12345.", language="de"
         )
         == "Siehe arXiv:2601.12345."

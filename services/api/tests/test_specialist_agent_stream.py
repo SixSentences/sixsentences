@@ -6,10 +6,11 @@ import threading
 import time
 from typing import Any
 
+from api_seams import patch_api
 from sqlalchemy import func, select
 
 from sixsentences_server.agent.events import emit_agent_event
-from sixsentences_server.api.app import (
+from sixsentences_server.api.shared.agent_turns import (
     _AGENT_TURN_CANCEL_EVENTS,
     _normalize_specialist_artifacts,
     _persist_specialist_events,
@@ -312,7 +313,7 @@ def test_specialist_worker_finishes_without_consuming_live_response(
         )
         return {"answer": "Four rows inspected."}
 
-    monkeypatch.setattr("sixsentences_server.api.app._AGENT_TURN_HEARTBEAT_SECONDS", 0.02)
+    patch_api(monkeypatch, "_AGENT_TURN_HEARTBEAT_SECONDS", 0.02)
     response = _specialist_chat_sse(
         kind="dataset",
         resource_id="detached-dataset-resource",

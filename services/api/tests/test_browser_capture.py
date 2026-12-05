@@ -11,6 +11,7 @@ from io import BytesIO
 from threading import Event, Lock
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
@@ -25,20 +26,21 @@ from pypdf.generic import (
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session as OrmSession
 
-import sixsentences_server.api.app as api_app
 from sixsentences_server.acquisition.models import ExtractedText, TextStatus
 from sixsentences_server.acquisition.upload import _pdf_metadata_text, extract_pdf_capture_metadata
-from sixsentences_server.api.app import (
-    _LIBRARY_PAPER_METADATA_LOCK,
-    _LIBRARY_WEB_METADATA_LOCK,
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.library.capture import (
     BrowserCapturePaperCreate,
-    _browser_capture_web_url,
+    _enforce_browser_capture_pdf_size,
+)
+from sixsentences_server.api.library.helpers import _browser_capture_web_url
+from sixsentences_server.api.library.web_sources import _LIBRARY_WEB_METADATA_LOCK
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
+from sixsentences_server.api.shared.documents import (
+    _LIBRARY_PAPER_METADATA_LOCK,
     _capture_doi_identity,
     _capture_transaction_lock,
-    _enforce_browser_capture_pdf_size,
     _merge_capture_authors,
-    _privacy_export_tables,
-    create_app,
 )
 from sixsentences_server.config import Settings
 from sixsentences_server.core.auth import create_companion_code, exchange_companion_code
@@ -218,7 +220,7 @@ def _hold_first_metadata_lock(
         second_attempted.set()
         _capture_transaction_lock(session, org_id, *keys)
 
-    monkeypatch.setattr("sixsentences_server.api.app._capture_transaction_lock", observed_lock)
+    patch_api(monkeypatch, "_capture_transaction_lock", observed_lock)
     return (first_acquired, second_attempted, release_first)
 
 
@@ -922,7 +924,7 @@ def test_paper_landing_page_is_saved_as_citation_and_pdf_upgrades_it(
             decoded_pdf_calls += 1
         return original_b64decode(value, *args, **kwargs)
 
-    monkeypatch.setattr("sixsentences_server.api.app.base64.b64decode", decode_once)
+    monkeypatch.setattr("base64.b64decode", decode_once)
     upgraded = extension.post("/browser-capture/papers", json=pdf)
     assert upgraded.status_code == 200, upgraded.text
     assert decoded_pdf_calls == 1
@@ -1961,7 +1963,7 @@ def test_confirmed_pdf_is_bounded_idempotent_and_keeps_provenance(
     def reject_reparse(_content: bytes) -> None:
         pytest.fail("a finalized receipt must not reparse the same PDF")
 
-    monkeypatch.setattr("sixsentences_server.api.app.extract_pdf_capture_metadata", reject_reparse)
+    patch_api(monkeypatch, "extract_pdf_capture_metadata", reject_reparse)
     replay = extension.post("/browser-capture/papers", json=payload)
     assert replay.status_code == 200, replay.text
     assert replay.json()["status"] == "already_saved"
@@ -2015,7 +2017,7 @@ def test_waiting_pdf_capture_rejects_a_replaced_receipt(
             return
         original_sleep(seconds)
 
-    monkeypatch.setattr(api_app.time, "sleep", controlled_sleep)
+    monkeypatch.setattr(api_attr("time"), "sleep", controlled_sleep)
 
     def save() -> object:
         waiting_extension = TestClient(client.app, headers={"Authorization": f"Bearer {key}"})

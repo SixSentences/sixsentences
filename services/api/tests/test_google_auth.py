@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -198,8 +199,9 @@ def test_google_signup_and_login_issue_local_session(
         name="Ada Lovelace",
         given_name="Ada",
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.verify_google_id_token",
+    patch_api(
+        monkeypatch,
+        "verify_google_id_token",
         lambda credential, client_id: identity,
     )
     client = TestClient(create_app())
@@ -258,8 +260,9 @@ def test_google_login_links_only_authoritative_existing_email(
         email_verified=True,
         given_name="Lin",
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.verify_google_id_token",
+    patch_api(
+        monkeypatch,
+        "verify_google_id_token",
         lambda credential, client_id: identity,
     )
     blocked = client.post(
@@ -276,8 +279,9 @@ def test_google_login_links_only_authoritative_existing_email(
         given_name="Lin",
         hosted_domain="example.org",
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.verify_google_id_token",
+    patch_api(
+        monkeypatch,
+        "verify_google_id_token",
         lambda credential, client_id: workspace_identity,
     )
     linked = client.post(
@@ -298,8 +302,9 @@ def test_third_party_google_signup_still_confirms_email(
     settings.google_oauth_client_id = CLIENT_ID
     settings.require_email_verification = True
     sent: list[str] = []
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.verify_google_id_token",
+    patch_api(
+        monkeypatch,
+        "verify_google_id_token",
         lambda credential, client_id: GoogleIdentity(
             subject="third-party-new-sub",
             email="new@university.example",
@@ -307,8 +312,9 @@ def test_third_party_google_signup_still_confirms_email(
             given_name="Grace",
         ),
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.send_email",
+    patch_api(
+        monkeypatch,
+        "send_email",
         lambda recipient, rendered, settings: sent.append(recipient),
     )
     client = TestClient(create_app())

@@ -3,6 +3,7 @@
 import re
 
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -159,9 +160,7 @@ def test_chat_suggest_followups_returns_chip_form(
             )
         return "unused"
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -192,9 +191,7 @@ def test_chat_read_paper_reports_missing_full_text_honestly(
             return '{"action": "tool", "tool": "read_paper", "work_id": "W1", "reason": "deep"}'
         return "The paper introduces self-attention [W1]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -236,9 +233,7 @@ def test_chat_clarify_returns_form_without_answer(
             )
         return "unused"
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -272,9 +267,7 @@ def test_explicit_chart_wish_survives_a_lazy_router(
             return "Ich würde einfach direkt antworten, ohne Tool."  # no JSON at all
         return "Die Grafik zeigt die Verteilung."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -316,9 +309,7 @@ def test_chat_chart_step_then_answer(corpus: DuckDBCorpus, monkeypatch: pytest.M
             )
         return "The verdicts split as charted."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "demo"}).json()
     run_id = client.post(
@@ -367,9 +358,7 @@ def test_chart_scope_filters_to_included_works(
             )
         return "The chart contains only included studies."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     project = client.post("/projects", json={"name": "scope demo"}).json()
     run_public_id = client.post(
@@ -456,9 +445,7 @@ def test_markdown_tables_become_cards(
             return '{"action": "answer"}'
         return table_answer
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="tables@example.org", org="Tables Lab")
     project = client.post("/projects", json={"name": "tab"}).json()
     run_id = client.post(
@@ -516,9 +503,7 @@ def test_chat_tables_can_be_edited_and_restored(
             return '{"action": "answer"}'
         return table_answer
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="edit-tables@example.org", org="Edit Tables")
     project = client.post("/projects", json={"name": "tables"}).json()
     run_id = client.post(
@@ -568,8 +553,9 @@ def test_chat_tables_can_be_edited_and_restored(
 def test_chat_table_edits_validate_shape_and_tenant(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             lambda _model, prompt: (
                 '{"action": "answer"}'
@@ -628,9 +614,7 @@ def test_multiple_markdown_tables_become_separate_cards(
             return '{"action": "answer"}'
         return table_answer
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="many-tables@example.org", org="Many Tables")
     project = client.post("/projects", json={"name": "tab"}).json()
     run_id = client.post(
@@ -666,9 +650,7 @@ def test_capability_questions_skip_the_tools(
             return '{"action": "answer"}'
         return "I run audited searches, screen papers, write and draw figures."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="cap@example.org", org="Cap Lab")
     project = client.post("/projects", json={"name": "cap"}).json()
     run_id = client.post(

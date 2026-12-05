@@ -7,13 +7,14 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
 from sqlalchemy import select
 
-import sixsentences_server.api.app as api_app
-from sixsentences_server.api.app import _scoped_action_pool, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.shared.models import _scoped_action_pool
 from sixsentences_server.config import get_settings
 from sixsentences_server.core.db import (
     CreditEventRow,
@@ -58,7 +59,7 @@ def _configure_provider(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SIX_GEMINI_API_KEY", "test-google-key")
     monkeypatch.setenv("SIX_GEMINI_DATA_PROCESSING_CONFIRMED", "1")
     monkeypatch.setenv("SIX_OPENROUTER_API_KEY", "test-or-key")
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda _settings: mock_pool())
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool())
     get_settings.cache_clear()
 
 
@@ -71,8 +72,8 @@ def _fake_audio_layer(monkeypatch: pytest.MonkeyPatch, duration_ms: int = 90_000
         target.write_bytes(b"ID3" + b"\x00" * 64)
         return target.stat().st_size
 
-    monkeypatch.setattr("sixsentences_server.api.app.probe_duration_ms", fake_probe)
-    monkeypatch.setattr("sixsentences_server.api.app.transcode_to_mp3", fake_transcode)
+    patch_api(monkeypatch, "probe_duration_ms", fake_probe)
+    patch_api(monkeypatch, "transcode_to_mp3", fake_transcode)
 
 
 def _fake_transcription(monkeypatch: pytest.MonkeyPatch, seen: dict) -> None:
@@ -97,7 +98,7 @@ def _fake_transcription(monkeypatch: pytest.MonkeyPatch, seen: dict) -> None:
             },
         ]
 
-    monkeypatch.setattr("sixsentences_server.api.app.transcribe_chunk", fake_transcribe)
+    patch_api(monkeypatch, "transcribe_chunk", fake_transcribe)
 
 
 def _fake_analysis(monkeypatch: pytest.MonkeyPatch, seen: dict) -> None:
@@ -129,7 +130,7 @@ def _fake_analysis(monkeypatch: pytest.MonkeyPatch, seen: dict) -> None:
             "language": language,
         }
 
-    monkeypatch.setattr("sixsentences_server.api.app.run_interview_analysis", fake_analysis)
+    patch_api(monkeypatch, "run_interview_analysis", fake_analysis)
 
 
 def _attach_approved_spoken_scope(interview_public_id: str) -> int:
@@ -293,8 +294,9 @@ def test_interview_lifecycle(corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPat
     assert tex.text.startswith("\\documentclass")
     assert "Onboarding P1" in tex.text
     assert "Mentoring" in tex.text
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.compile_document",
+    patch_api(
+        monkeypatch,
+        "compile_document",
         lambda content, bib, *, command, files=None, text_files=None: CompileResult(
             ok=True, pdf=b"%PDF-fake"
         ),
@@ -406,7 +408,7 @@ def test_interview_delete_rolls_back_when_artifact_cleanup_fails(
     def fail_cleanup(_path: object) -> None:
         raise OSError("synthetic storage refusal")
 
-    monkeypatch.setattr("sixsentences_server.api.app._remove_tree_missing_ok", fail_cleanup)
+    patch_api(monkeypatch, "_remove_tree_missing_ok", fail_cleanup)
     with pytest.raises(OSError, match="synthetic storage refusal"):
         client.delete(f"/interviews/{interview_id}")
     assert client.get(f"/interviews/{interview_id}").status_code == 200
@@ -431,7 +433,7 @@ def test_interview_chat_and_reanalysis(
         def pinned(self, ref):
             return self
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
 
     agent_languages: list[str] = []
 
@@ -464,7 +466,7 @@ def test_interview_chat_and_reanalysis(
             outcome="completed",
         )
 
-    monkeypatch.setattr("sixsentences_server.api.app.run_interview_agent", fake_agent)
+    patch_api(monkeypatch, "run_interview_agent", fake_agent)
     reviewed_results: list[dict[str, object]] = []
     reviewed_languages: list[str] = []
 
@@ -478,8 +480,9 @@ def test_interview_chat_and_reanalysis(
             summary="Verified transcript result.",
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.review_execution_results",
+    patch_api(
+        monkeypatch,
+        "review_execution_results",
         fake_result_review,
     )
     reply = client.post(
@@ -527,7 +530,7 @@ def test_interview_chat_and_reanalysis(
             "language": language,
         }
 
-    monkeypatch.setattr("sixsentences_server.api.app.run_interview_analysis", fake_reanalysis)
+    patch_api(monkeypatch, "run_interview_analysis", fake_reanalysis)
     accepted = client.post(f"/interviews/{created['id']}/analyze", json={})
     assert accepted.status_code == 202
     assert accepted.json()["analyzing"] is True
@@ -575,9 +578,10 @@ def test_interview_chat_cancellation_rolls_back_messages_and_charge(
         def pinned(self, ref):
             return self
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.run_interview_agent",
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
+    patch_api(
+        monkeypatch,
+        "run_interview_agent",
         lambda pool, **kwargs: InterviewAgentTurn(
             answer="Mentors helped.",
             quotes=[
@@ -592,8 +596,9 @@ def test_interview_chat_cancellation_rolls_back_messages_and_charge(
             outcome="completed",
         ),
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.review_execution_results",
+    patch_api(
+        monkeypatch,
+        "review_execution_results",
         lambda pool, **kwargs: SimpleNamespace(
             answer=kwargs["initial_answer"],
             complete=True,
@@ -601,8 +606,9 @@ def test_interview_chat_cancellation_rolls_back_messages_and_charge(
         ),
     )
     checks = iter([False, False, False, True])
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.current_agent_cancel_check",
+    patch_api(
+        monkeypatch,
+        "current_agent_cancel_check",
         lambda: lambda: next(checks),
     )
 
@@ -648,9 +654,10 @@ def test_interview_chat_review_setup_failure_uses_extractive_fallback(
         def pinned(self, ref):
             return self
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.run_interview_agent",
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
+    patch_api(
+        monkeypatch,
+        "run_interview_agent",
         lambda pool, **kwargs: InterviewAgentTurn(
             answer="Invented narrative that must not be persisted.",
             quotes=[
@@ -676,7 +683,7 @@ def test_interview_chat_review_setup_failure_uses_extractive_fallback(
         with _scoped_action_pool(*args, **kwargs) as pool:
             yield pool
 
-    monkeypatch.setattr("sixsentences_server.api.app._scoped_action_pool", fail_review_pool)
+    patch_api(monkeypatch, "_scoped_action_pool", fail_review_pool)
 
     response = client.post(
         f"/interviews/{created['id']}/chat",
@@ -709,9 +716,10 @@ def test_interview_chat_rejects_a_transcript_revision_race(
         def pinned(self, ref):
             return self
 
-    monkeypatch.setattr("sixsentences_server.api.app._build_pool", lambda settings: FakePool())
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.run_interview_agent",
+    patch_api(monkeypatch, "_build_pool", lambda settings: FakePool())
+    patch_api(
+        monkeypatch,
+        "run_interview_agent",
         lambda pool, **kwargs: InterviewAgentTurn(
             answer="Mentors helped.",
             quotes=[
@@ -743,8 +751,9 @@ def test_interview_chat_rejects_a_transcript_revision_race(
             summary="Verified.",
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app.review_execution_results",
+    patch_api(
+        monkeypatch,
+        "review_execution_results",
         change_revision_during_review,
     )
     response = client.post(
@@ -775,7 +784,7 @@ def test_voice_interview_chat_rechecks_exact_scope_at_first_provider_egress(
 ) -> None:
     client = _authed(create_app())
     interview_id, study_id = _create_approved_voice_interview(client, monkeypatch)
-    original_build_scoped_pool = api_app._build_scoped_pool
+    original_build_scoped_pool = api_attr("_build_scoped_pool")
     scope_replaced = False
 
     def replace_scope_before_provider(*args, **kwargs):  # type: ignore[no-untyped-def]
@@ -792,9 +801,9 @@ def test_voice_interview_chat_rechecks_exact_scope_at_first_provider_egress(
             scope_replaced = True
         return original_build_scoped_pool(*args, **kwargs)
 
-    monkeypatch.setattr(api_app, "_build_scoped_pool", replace_scope_before_provider)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "_build_scoped_pool", replace_scope_before_provider)
+    patch_api(
+        monkeypatch,
         "run_interview_agent",
         lambda *args, **kwargs: pytest.fail("stale voice transcript reached a provider"),
     )
@@ -848,10 +857,10 @@ def test_voice_interview_chat_holds_scope_fence_during_first_provider_call(
             assert committed.wait(3), "scope revocation did not resume after provider egress"
         return False
 
-    monkeypatch.setattr(api_app, "run_interview_agent", fake_agent)
-    monkeypatch.setattr(api_app, "current_agent_cancel_check", lambda: cancel_check)
-    monkeypatch.setattr(
-        api_app,
+    patch_api(monkeypatch, "run_interview_agent", fake_agent)
+    patch_api(monkeypatch, "current_agent_cancel_check", lambda: cancel_check)
+    patch_api(
+        monkeypatch,
         "review_execution_results",
         lambda *args, **kwargs: pytest.fail("revoked voice transcript reached result review"),
     )
@@ -880,8 +889,8 @@ def test_voice_interview_chat_holds_scope_fence_during_result_review(
     mutation_errors: list[BaseException] = []
     mutation_threads: list[threading.Thread] = []
 
-    monkeypatch.setattr(
-        api_app,
+    patch_api(
+        monkeypatch,
         "run_interview_agent",
         lambda pool, **kwargs: InterviewAgentTurn(
             answer="Mentors helped.",
@@ -917,7 +926,7 @@ def test_voice_interview_chat_holds_scope_fence_during_result_review(
         assert not committed.wait(0.2), "scope revocation crossed the review fence"
         return DeferredReview()
 
-    monkeypatch.setattr(api_app, "review_execution_results", fake_review)
+    patch_api(monkeypatch, "review_execution_results", fake_review)
 
     response = client.post(
         f"/interviews/{interview_id}/chat",
@@ -1043,7 +1052,7 @@ def test_interview_upload_validation(corpus: DuckDBCorpus, monkeypatch: pytest.M
     def broken_probe(path, *, command="ffprobe"):
         raise AudioProcessingError("This file does not contain a readable audio track.")
 
-    monkeypatch.setattr("sixsentences_server.api.app.probe_duration_ms", broken_probe)
+    patch_api(monkeypatch, "probe_duration_ms", broken_probe)
     unreadable = client.post("/interviews", json={"filename": "a.mp3", "content_base64": _AUDIO})
     assert unreadable.status_code == 422
     assert "readable audio" in unreadable.json()["detail"]

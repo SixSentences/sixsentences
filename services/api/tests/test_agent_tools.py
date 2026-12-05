@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_documents import _mini_pdf
@@ -557,9 +558,7 @@ def test_agent_uses_the_high_adaptive_research_ceiling_when_each_angle_is_distin
             )
         return "The bounded research pass is complete."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.chat.service._execute_tool",
         lambda tool, query, reason: (
@@ -619,9 +618,7 @@ def test_agent_caps_paid_sonar_searches_separately_from_scholarly_searches(
     monkeypatch.setenv("SIX_WEBSEARCH_API_KEY", "test-openrouter-key")
     monkeypatch.setenv("SIX_WEBSEARCH_DATA_PROCESSING_CONFIRMED", "1")
     get_settings.cache_clear()
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.chat.service._execute_tool",
         lambda tool, query, reason: (
@@ -684,9 +681,7 @@ def test_confirmed_chat_web_queries_never_reuse_private_conversation_context(
             return '{"action":"answer"}'
         return "The public guidance is available [example.org]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="safe-web-query@example.org", org="Safe Web Query")
     run_id = _search_run(client)
     with db_session() as session:
@@ -771,9 +766,7 @@ def test_quick_answer_research_runner_replans_after_observations_and_validation(
             )
         return "The grounded answer is ready [W1]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     monkeypatch.setattr(
         "sixsentences_server.chat.service._execute_tool",
         lambda tool, query, reason: (
@@ -842,9 +835,7 @@ def test_agent_rewrites_a_raw_external_tool_query_before_execution(
             )
         return "The evidence is summarized."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     executed: list[str] = []
 
     def fake_execute(tool: str, query: str, reason: str):
@@ -905,8 +896,9 @@ def test_quick_answer_prepares_bound_cross_feature_cards(
             "instructions": "Prepare a workspace for reviewer decisions.",
         },
     ]
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -953,8 +945,9 @@ def test_quick_answer_recovers_workspace_controls_when_router_answers_in_prose(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del corpus
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {"action": "answer"}, answer="I prepared the requested workspace controls."
@@ -989,8 +982,9 @@ def test_reference_manager_handoff_replaces_contradictory_model_prose(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     del corpus
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -1067,9 +1061,7 @@ def test_workspace_handoff_survives_one_server_clarification(
             }
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="clarify@example.org", org="Clarify")
     run_id = _search_run(client)
     first = client.post(
@@ -1138,9 +1130,7 @@ def test_visual_handoff_stops_before_redundant_clarify_or_chart(
             }
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="visual@example.org", org="Visual")
     run_id = _search_run(client)
     response = client.post(
@@ -1202,9 +1192,7 @@ def test_generic_visual_rejects_router_year_chart_and_builds_a_grounded_handoff(
             )
         return "Der editierbare Grafikbrief ist bereit."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app(), email="visual-route@example.org", org="Visual route")
     run_id = _search_run(client)
     response = client.post(
@@ -1229,8 +1217,9 @@ def test_generic_visual_rejects_router_year_chart_and_builds_a_grounded_handoff(
 def test_search_in_document_returns_passages_with_pages(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -1266,8 +1255,9 @@ def test_search_in_document_returns_passages_with_pages(
 def test_export_works_yields_a_download_card_not_pasted_entries(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -1301,8 +1291,9 @@ def test_compare_papers_pulls_full_details_side_by_side(
 ) -> None:
     from sixsentences_server.core.db import WorkRow, db_session
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -1361,9 +1352,7 @@ def test_identical_tool_request_is_not_executed_twice(
             return json.dumps(decision)
         return "The first comparison already contains the requested evidence [W1] [W557]."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(repeating_handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(repeating_handler))
     client = _authed(create_app())
     run_id = _search_run(client)
     with db_session() as session:
@@ -1397,8 +1386,9 @@ def test_identical_tool_request_is_not_executed_twice(
 def test_start_search_proposes_a_card_and_never_starts_a_run(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {
@@ -1461,8 +1451,9 @@ def test_extract_data_builds_a_grounded_table(
             ],
         }
     )
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _multi_step_handler(
                 {
@@ -1552,9 +1543,7 @@ def test_failed_extract_data_is_persisted_and_the_turn_finishes_in_prose(
         final_prompts.append(prompt)
         return "The available sources do not ground the requested comparison fields."
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(handler))
     client = _authed(create_app())
     run_id = _search_run(client)
     with db_session() as session:
@@ -1593,8 +1582,9 @@ def test_failed_extract_data_is_persisted_and_the_turn_finishes_in_prose(
 def test_answer_survives_postprocessing_failure(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {"action": "answer"}, answer="A grounded answer remains available [W1]."
@@ -1618,8 +1608,9 @@ def test_answer_survives_postprocessing_failure(
 def test_answer_survives_claim_verifier_failure(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _decision_handler(
                 {"action": "answer"}, answer="A grounded answer remains available [W1]."
@@ -1941,8 +1932,9 @@ def test_agent_edits_a_persisted_table_atomically(
         ],
         "reason": "the user explicitly requested these table edits",
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_mutation_handler(decision)),
     )
     response = client.post(
@@ -1986,8 +1978,9 @@ def test_agent_refuses_implicit_or_stale_table_mutations(
         "operations": [{"operation": "delete_row", "row": 1}],
         "reason": "attempted mutation",
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_mutation_handler(decision)),
     )
     ordinary = client.post(
@@ -2031,8 +2024,9 @@ def test_agent_cannot_mutate_another_organization_table(
         ],
         "reason": "attempted cross-organization edit",
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_mutation_handler(decision)),
     )
     response = attacker.post(
@@ -2073,8 +2067,9 @@ def test_agent_rejects_non_verbatim_pdf_highlights(
         "color": "rose",
         "reason": "attempted ungrounded annotation",
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(_mutation_handler(decision)),
     )
     response = client.post(
@@ -2119,8 +2114,9 @@ def test_extract_data_canonicalizes_repeated_paper_ids() -> None:
 def test_translate_passage_translates_the_marked_passage(
     corpus: DuckDBCorpus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(
             _multi_step_handler(
                 {

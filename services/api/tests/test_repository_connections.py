@@ -13,11 +13,13 @@ from typing import Any
 
 import httpx
 import pytest
+from api_seams import api_attr, patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from sixsentences_server.api.app import _privacy_export_tables, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
 from sixsentences_server.config import Settings, get_settings
 from sixsentences_server.core.credentials import decrypt_credential
 from sixsentences_server.core.db import (
@@ -55,9 +57,8 @@ COMMIT_SHA = "a" * 40
 def _database_app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     monkeypatch.setenv("SIX_JOBS_BACKEND", "database")
     get_settings.cache_clear()
-    api_module = importlib.import_module("sixsentences_server.api.app")
-    monkeypatch.setattr(
-        api_module, "_repository_connection_limiter", RateLimiter(max_hits=100, window_seconds=300)
+    patch_api(
+        monkeypatch, "_repository_connection_limiter", RateLimiter(max_hits=100, window_seconds=300)
     )
     return create_app()
 
@@ -109,7 +110,6 @@ def _github_record() -> dict[str, Any]:
 
 
 def _stub_connection_probe(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    api_module = importlib.import_module("sixsentences_server.api.app")
     observed_tokens: list[str] = []
 
     def repository_record(
@@ -129,9 +129,9 @@ def _stub_connection_probe(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     ) -> None:
         observed_tokens.append(access_token)
 
-    monkeypatch.setattr(api_module, "github_repository_record", repository_record)
-    monkeypatch.setattr(api_module, "resolve_github_ref", resolve_ref)
-    monkeypatch.setattr(api_module, "probe_github_archive_access", probe_archive)
+    patch_api(monkeypatch, "github_repository_record", repository_record)
+    patch_api(monkeypatch, "resolve_github_ref", resolve_ref)
+    patch_api(monkeypatch, "probe_github_archive_access", probe_archive)
     return observed_tokens
 
 
@@ -289,12 +289,11 @@ def test_connection_routes_reject_machine_credentials_and_kill_switch_prevents_p
     assert robot.get("/repository-connections").status_code == 403
     assert robot.post("/repository-connections", json=valid_body).status_code == 403
     assert robot.delete(f"/repository-connections/{connection['id']}").status_code == 403
-    api_module = importlib.import_module("sixsentences_server.api.app")
     disabled = get_settings().model_copy(update={"repository_analysis_enabled": False})
-    monkeypatch.setattr(api_module, "get_settings", lambda: disabled)
+    patch_api(monkeypatch, "get_settings", lambda: disabled)
     probe_calls: list[str] = []
-    monkeypatch.setattr(
-        api_module,
+    patch_api(
+        monkeypatch,
         "github_repository_record",
         lambda *_args, **_kwargs: probe_calls.append("metadata"),
     )
@@ -530,7 +529,6 @@ def test_private_worker_pins_sha_before_archive_egress_and_never_falls_back(
         )
         assert row is not None
         analysis_id = row.id
-    api_module = importlib.import_module("sixsentences_server.api.app")
     record_tokens: list[str] = []
     resolve_tokens: list[str] = []
     archive_calls: list[tuple[str, str]] = []
@@ -554,18 +552,18 @@ def test_private_worker_pins_sha_before_archive_egress_and_never_falls_back(
             raise KeyboardInterrupt("synthetic worker crash")
         raise RepositoryIngestError("synthetic stop", code="synthetic_stop")
 
-    monkeypatch.setattr(api_module, "github_repository_record", record)
-    monkeypatch.setattr(api_module, "resolve_github_ref", resolve)
-    monkeypatch.setattr(api_module, "download_github_archive", download)
+    patch_api(monkeypatch, "github_repository_record", record)
+    patch_api(monkeypatch, "resolve_github_ref", resolve)
+    patch_api(monkeypatch, "download_github_archive", download)
     with pytest.raises(KeyboardInterrupt, match="synthetic worker crash"):
-        api_module._execute_repository_analysis(analysis_id)
+        api_attr("_execute_repository_analysis")(analysis_id)
     with db_session() as session:
         row = session.get(RepositoryAnalysisRow, analysis_id)
         assert row is not None
         assert row.ref == "moving-branch"
         assert row.commit_sha == COMMIT_SHA
         assert row.status == "fetching"
-    api_module._execute_repository_analysis(analysis_id)
+    api_attr("_execute_repository_analysis")(analysis_id)
     assert record_tokens == [PRIVATE_TOKEN, PRIVATE_TOKEN]
     assert resolve_tokens == [PRIVATE_TOKEN]
     assert archive_calls == [(COMMIT_SHA, PRIVATE_TOKEN), (COMMIT_SHA, PRIVATE_TOKEN)]
@@ -593,7 +591,6 @@ def test_private_worker_fails_identity_or_visibility_change_before_archive(
         )
         assert row is not None
         analysis_id = row.id
-    api_module = importlib.import_module("sixsentences_server.api.app")
     changed_record = {**_github_record(), **record_change}
     observed_tokens: list[str] = []
     downstream_calls: list[str] = []
@@ -602,18 +599,18 @@ def test_private_worker_fails_identity_or_visibility_change_before_archive(
         observed_tokens.append(access_token)
         return changed_record
 
-    monkeypatch.setattr(api_module, "github_repository_record", record)
-    monkeypatch.setattr(
-        api_module,
+    patch_api(monkeypatch, "github_repository_record", record)
+    patch_api(
+        monkeypatch,
         "resolve_github_ref",
         lambda *_args, **_kwargs: downstream_calls.append("resolve"),
     )
-    monkeypatch.setattr(
-        api_module,
+    patch_api(
+        monkeypatch,
         "download_github_archive",
         lambda *_args, **_kwargs: downstream_calls.append("archive"),
     )
-    api_module._execute_repository_analysis(analysis_id)
+    api_attr("_execute_repository_analysis")(analysis_id)
     assert observed_tokens == [PRIVATE_TOKEN]
     assert downstream_calls == []
     with db_session() as session:
@@ -656,7 +653,6 @@ def test_private_worker_uses_neutral_analysis_title_and_shared_figure_provenance
         language="en",
         pool=None,
     )
-    api_module = importlib.import_module("sixsentences_server.api.app")
     captured_names: list[str] = []
     captured_opaque_provider_ids: list[bool] = []
 
@@ -666,17 +662,17 @@ def test_private_worker_uses_neutral_analysis_title_and_shared_figure_provenance
             self.cancel_check = None
             self.budget = None
 
-    monkeypatch.setattr(api_module, "_build_pool", lambda _settings: SilentPool())
-    monkeypatch.setattr(
-        api_module, "github_repository_record", lambda _repository, **_kwargs: _github_record()
+    patch_api(monkeypatch, "_build_pool", lambda _settings: SilentPool())
+    patch_api(
+        monkeypatch, "github_repository_record", lambda _repository, **_kwargs: _github_record()
     )
-    monkeypatch.setattr(
-        api_module,
+    patch_api(
+        monkeypatch,
         "resolve_github_ref",
         lambda _repository, _ref, **_kwargs: ("private-ref-canary", COMMIT_SHA),
     )
-    monkeypatch.setattr(
-        api_module, "download_github_archive", lambda _repository, _sha, **_kwargs: archive_blob
+    patch_api(
+        monkeypatch, "download_github_archive", lambda _repository, _sha, **_kwargs: archive_blob
     )
 
     def analyze_stub(_archive: object, *, repository_name: str, **_kwargs: object) -> object:
@@ -684,8 +680,8 @@ def test_private_worker_uses_neutral_analysis_title_and_shared_figure_provenance
         captured_opaque_provider_ids.append(bool(_kwargs.get("opaque_provider_ids")))
         return result
 
-    monkeypatch.setattr(api_module, "analyze_repository_archive", analyze_stub)
-    api_module._execute_repository_analysis(analysis_id)
+    patch_api(monkeypatch, "analyze_repository_archive", analyze_stub)
+    api_attr("_execute_repository_analysis")(analysis_id)
     assert captured_names == ["Private repository"]
     assert captured_opaque_provider_ids == [True]
     exact_path_canary = "client/src/index.ts"
@@ -766,7 +762,7 @@ def test_private_worker_uses_neutral_analysis_title_and_shared_figure_provenance
     figure_settings = get_settings().model_copy(
         update={"gemini_api_key": "test-google-key", "gemini_data_processing_confirmed": True}
     )
-    monkeypatch.setattr(api_module, "get_settings", lambda: figure_settings)
+    patch_api(monkeypatch, "get_settings", lambda: figure_settings)
     stale_goal = member.post(
         "/figures",
         json={
@@ -820,8 +816,8 @@ def test_private_worker_uses_neutral_analysis_title_and_shared_figure_provenance
         rendered_contexts.append(str(kwargs.get("context") or ""))
         return b"private-repository-figure"
 
-    monkeypatch.setattr(api_module, "render_figure", render_private_repository_figure)
-    api_module._execute_figure(figure_id)
+    patch_api(monkeypatch, "render_figure", render_private_repository_figure)
+    api_attr("_execute_figure")(figure_id)
     assert len(rendered_contexts) == 1
     renderer_context = rendered_contexts[0]
     assert exact_path_canary not in renderer_context

@@ -9,11 +9,12 @@ import threading
 import zipfile
 from pathlib import Path
 
+from api_seams import api_attr, patch_api
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-import sixsentences_server.api.app as appmod
-from sixsentences_server.api.app import _privacy_export_tables, create_app
+from sixsentences_server.api.app import create_app
+from sixsentences_server.api.platform.privacy import _privacy_export_tables
 from sixsentences_server.config import Settings
 from sixsentences_server.core.auth import AuthContext, add_member, authenticate
 from sixsentences_server.core.db import (
@@ -290,7 +291,7 @@ def test_paper_chat_is_private_to_creator_even_inside_one_workspace(
             return '{"action":"answer"}'
         return "No creator-private paper chat was recalled."
 
-    monkeypatch.setattr(appmod, "_build_pool", lambda _settings: mock_pool(handler))
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool(handler))
     recalled = member_browser.post(
         f"/runs/{normal_public_id}/chat", json={"question": "What did we discuss before?"}
     )
@@ -318,7 +319,7 @@ def test_paper_chat_selection_is_server_bound_and_stream_is_idempotent(
             return '{"action":"answer"}'
         return "The selected passage is grounded in the local paper."
 
-    monkeypatch.setattr(appmod, "_build_pool", lambda _settings: mock_pool(handler))
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool(handler))
     browser, key, _org_id = _register(settings)
     companion = TestClient(browser.app, headers={"Authorization": f"Bearer {key}"})
     result = companion.post("/companion/paper-chats", json=_body()).json()
@@ -397,7 +398,7 @@ def test_stream_stop_after_provider_return_keeps_usage_without_settlement(
         return response
 
     monkeypatch.setattr(LLMPool, "complete", complete_at_stop_boundary)
-    monkeypatch.setattr(appmod, "_build_pool", lambda _settings: mock_pool(handler))
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool(handler))
     browser, key, _org_id = _register(settings)
     companion = TestClient(browser.app, headers={"Authorization": f"Bearer {key}"})
     created = companion.post("/companion/paper-chats", json=_body()).json()
@@ -447,7 +448,7 @@ def test_companion_upload_has_exact_size_limit_and_busy_guard(
 ) -> None:
     browser, key, _org_id = _register(settings)
     companion = TestClient(browser.app, headers={"Authorization": f"Bearer {key}"})
-    exact = b"%PDF-" + b"x" * (appmod.MAX_COMPANION_PAPER_BYTES - 5)
+    exact = b"%PDF-" + b"x" * (api_attr("MAX_COMPANION_PAPER_BYTES") - 5)
     exact_body = {
         "client_request_id": "exact-size-paper-0001",
         "filename": "exact-limit.pdf",
@@ -455,7 +456,7 @@ def test_companion_upload_has_exact_size_limit_and_busy_guard(
         "sha256": hashlib.sha256(exact).hexdigest(),
         "project_id": None,
     }
-    appmod.CompanionPaperChatCreate.model_validate(exact_body)
+    api_attr("CompanionPaperChatCreate").model_validate(exact_body)
     over = exact + b"x"
     over_body = {
         **exact_body,
@@ -474,7 +475,7 @@ def test_companion_upload_has_exact_size_limit_and_busy_guard(
         def release(self) -> None:
             raise AssertionError("an unacquired upload slot must not be released")
 
-    monkeypatch.setattr(appmod, "_companion_paper_upload_slots", BusySlots())
+    patch_api(monkeypatch, "_companion_paper_upload_slots", BusySlots())
     busy = companion.post("/companion/paper-chats", json=_body(request_id="busy-paper-0001"))
     assert busy.status_code == 503, busy.text
     assert busy.json()["detail"]["code"] == "companion_upload_busy"
@@ -501,7 +502,7 @@ def test_stale_upload_claim_cannot_abandon_its_replacement(settings: Settings) -
     ctx = AuthContext(
         user_id=user_id, org_id=org_id, token_id=1, role="owner", email="paper-owner@example.org"
     )
-    appmod._abandon_companion_paper_reservation(
+    api_attr("_abandon_companion_paper_reservation")(
         ctx, "stale-takeover-0001", "c" * 64, "stale-original-claim-token"
     )
     with db_session() as session:
@@ -548,7 +549,7 @@ def test_library_then_chat_deletion_removes_the_last_private_pdf_blob(settings: 
         checksum = library.checksum
         blob_path = Path(library.storage_path)
     assert blob_path.exists()
-    appmod._cleanup_document_checksums([checksum], settings)
+    api_attr("_cleanup_document_checksums")([checksum], settings)
     assert blob_path.exists()
     assert browser.delete(f"/documents/{library_id}").status_code == 204
     assert blob_path.exists()

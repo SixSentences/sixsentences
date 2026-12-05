@@ -5,7 +5,7 @@ from sqlalchemy import event, select
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import ORMExecuteState, Session
 
-from sixsentences_server.api.app import _recover_failed_run
+from sixsentences_server.api.shared.runs import _recover_failed_run
 from sixsentences_server.config import Settings
 from sixsentences_server.core.db import Org, Run, RunEvent, db_session, init_db
 from sixsentences_server.jobs import DatabaseWorker

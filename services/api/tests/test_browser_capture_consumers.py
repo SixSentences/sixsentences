@@ -10,6 +10,7 @@ from io import BytesIO
 from typing import Any, cast
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from sqlalchemy import select
@@ -256,9 +257,8 @@ def test_writer_import_accepts_mixed_pdf_and_metadata_only_capture(settings: Set
 def test_capture_library_document_survives_reuse_and_run_deletion(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sixsentences_server.api.app as api_module
 
-    monkeypatch.setattr(api_module, "enqueue_job", lambda *args, **kwargs: None)
+    patch_api(monkeypatch, "enqueue_job", lambda *args, **kwargs: None)
     client, org_id = _authed_client()
     project_id = client.post("/projects", json={"name": "Reusable capture"}).json()["id"]
     captured = _capture_pdf(client, project_id, capture_id="capture-consumer-reuse-0001")

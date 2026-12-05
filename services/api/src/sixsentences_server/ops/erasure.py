@@ -57,7 +57,7 @@ def replay_erasure_events(
     # a journal and to keep the ledger primitive independent of application DB
     # models. These helpers are the same tested erasure inventory used by the
     # authenticated account endpoint.
-    from sixsentences_server.api.app import (  # noqa: PLC0415
+    from sixsentences_server.api.platform.privacy import (  # noqa: PLC0415
         _detach_user_for_deletion,
         _purge_workspace_database,
     )
@@ -132,9 +132,11 @@ def replay_erasure_events(
 def cleanup_replayed_erasure_artifacts(report: dict[str, Any], settings: Settings) -> None:
     """Remove replayed files only after the caller commits the DB erasure."""
 
-    from sixsentences_server.api.app import (  # noqa: PLC0415
-        _cleanup_document_checksums,
-        _cleanup_workspace_erasure_artifacts,
+    from sixsentences_server.api.platform.privacy import (
+        _cleanup_workspace_erasure_artifacts,  # noqa: PLC0415
+    )
+    from sixsentences_server.api.shared.documents import (
+        _cleanup_document_checksums,  # noqa: PLC0415
     )
 
     _cleanup_document_checksums(report.pop("_cleanup_checksums", []), settings)

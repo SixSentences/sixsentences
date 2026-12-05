@@ -8,6 +8,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from api_seams import patch_api
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from participant_fixtures import PARTICIPANT_INFORMATION
@@ -441,8 +442,9 @@ def test_survey_agent_edits_and_reorders_questions(settings, monkeypatch) -> Non
             {"operation": "reorder_questions", "question_ids": ["q3", "q2", "q1"]},
         ],
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: json.dumps(planned)),
     )
     client = _authed(create_app(), "survey-agent@example.org", "Agent Survey Lab")
@@ -493,12 +495,13 @@ def test_stale_specialist_worker_cannot_mutate_charge_or_complete(settings, monk
             actions=[{"operation": "set_title", "value": "Stale mutation"}],
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: "{}"),
     )
-    monkeypatch.setattr("sixsentences_server.api.app.run_survey_agent", delayed_agent)
-    monkeypatch.setattr("sixsentences_server.api.app._AGENT_TURN_HEARTBEAT_SECONDS", 60.0)
+    patch_api(monkeypatch, "run_survey_agent", delayed_agent)
+    patch_api(monkeypatch, "_AGENT_TURN_HEARTBEAT_SECONDS", 60.0)
     client = _authed(create_app(), "survey-fence@example.org", "Survey Fence Lab")
     survey = client.post(
         "/surveys",
@@ -611,11 +614,12 @@ def test_direct_survey_chat_blocks_reset_during_main_and_review_actions(
         assert release_provider.wait(timeout=3), "test did not release provider"
         return SurveyAgentTurn(answer="The survey is unchanged.", actions=[])
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: "{}"),
     )
-    monkeypatch.setattr("sixsentences_server.api.app.run_survey_agent", delayed_agent)
+    patch_api(monkeypatch, "run_survey_agent", delayed_agent)
     app = create_app()
     client = _authed(app, "survey-reset-race@example.org", "Survey Reset Race")
     survey = client.post(
@@ -701,8 +705,9 @@ def test_survey_agent_protects_response_schema(settings, monkeypatch) -> None:
         "answer": "I will remove the question.",
         "actions": [{"operation": "delete_question", "question_id": "q1"}],
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: json.dumps(planned)),
     )
     client = _authed(create_app(), "survey-safety@example.org", "Safe Survey Lab")
@@ -753,8 +758,9 @@ def test_survey_agent_stages_proposal_until_applied(settings, monkeypatch) -> No
             },
         ],
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: json.dumps(planned)),
     )
     client = _authed(create_app(), "survey-proposal@example.org", "Proposal Lab")
@@ -832,9 +838,7 @@ def test_survey_agent_repairs_vague_wording_edits_without_schema_drift(
             }
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda settings: mock_pool(respond)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda settings: mock_pool(respond))
     client = _authed(create_app(), "survey-wording@example.org", "Survey Wording Lab")
     created = client.post(
         "/surveys",
@@ -894,8 +898,9 @@ def test_survey_agent_preserves_mixed_language_choice_addition(settings, monkeyp
         ],
         "workspace_actions": [],
     }
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool",
+    patch_api(
+        monkeypatch,
+        "_build_pool",
         lambda settings: mock_pool(lambda model, prompt: json.dumps(planned)),
     )
     client = _authed(create_app(), "survey-choice@example.org", "Survey Choice Lab")

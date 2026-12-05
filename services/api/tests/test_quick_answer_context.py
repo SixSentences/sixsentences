@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from api_seams import patch_api
 from fastapi.testclient import TestClient
 
 from sixsentences_server.agent.search_query import (
@@ -212,9 +213,7 @@ def test_exact_follow_up_reuses_stopped_turn_and_keeps_reader_and_table_assets(
             "| State | Ordnet reale Ressourcen der Konfiguration zu [W1000] |"
         )
 
-    monkeypatch.setattr(
-        "sixsentences_server.api.app._build_pool", lambda _settings: mock_pool(handler)
-    )
+    patch_api(monkeypatch, "_build_pool", lambda _settings: mock_pool(handler))
     monkeypatch.setattr("sixsentences_server.chat.service._context_works", lambda *_args: [work])
 
     def show_paper(*_args: object, **_kwargs: object) -> tuple[ToolStep, dict[str, object]]:
